@@ -36,6 +36,9 @@ private or public.
 | `src/chain/solana/anchor.ts` | `src/chain/solana/sender.ts` | adapted: the order of checks and the rule that nothing throws once a signature exists; flag, simulation and owner prompt left out |
 | `test/anchor.test.ts` | `test/fixtures/solana/rpc.ts`, `test/solana-send-failure.test.ts` | adapted: the in-memory node and the cases where nothing is signed off devnet, for the Memo anchor |
 | `test/receipts.test.ts` | `test/receipts.test.ts` | adapted: sha256 in place of keccak256, no per-receipt signature |
+| `src/receipts/canonical.ts` | `src/gate/policy.ts` (`canonicalJson`) | adapted: refuses non-finite numbers, cycles and values that are not plain data |
+| `src/receipts/receipt.ts` | `src/receipts/receipt.ts` | adapted: sha256 in place of keccak256, ISO times, no per-receipt signature |
+| `src/receipts/journal.ts` | `src/receipts/journal.ts` | adapted: the chain is verified on open, lines are canonical JSON, receipts are not signed |
 
 The Semgrep job is left out because the Semgrep command-line tool is LGPL-2.1, and this project uses no GPL,
 AGPL or LGPL code. The Foundry job checked Solidity contracts, and this project has none.
