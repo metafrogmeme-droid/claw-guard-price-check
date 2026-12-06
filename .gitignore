@@ -25,3 +25,10 @@ __pycache__/
 .idea/
 .vscode/
 *.log
+
+# Solana keypair files. The anchor key is read from an env var only; this is a second line of defence.
+*keypair*.json
+id.json
+
+# local run output (receipt journals, anchors)
+runs/

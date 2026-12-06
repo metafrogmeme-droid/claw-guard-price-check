@@ -1,0 +1,77 @@
+# Provenance and third-party notices
+
+Claw Guard Price Check is a new, standalone project, started on 6 December 2026 for the Long Tail
+(Coingecko x Superteam) hackathon, AI Agents track. It is not a feature of Claw Guard Perps and does not
+depend on it.
+
+## Code reused under the MIT licence
+
+Some files are ported or adapted from one public repository:
+
+- Source: https://github.com/metafrogmeme-droid/claw-guard-perps-public
+- Commit: `41326122598163be8284ed5c2b9ea05c496f71f3`
+- Licence: MIT, Copyright (c) 2026 Patrick Baur (RUNECLAW). The full text is at the end of this file.
+
+Each reused file names its source in a header comment. Nothing is copied from any other Claw Guard repository,
+private or public.
+
+| File here | Source file | Change |
+| --- | --- | --- |
+| `scripts/copy-lint.mjs` | `scripts/copy-lint.mjs` | wording of two messages |
+| `scripts/copy-lint.test.mjs` | `scripts/copy-lint.test.mjs` | none |
+| `.githooks/pre-commit` | `.githooks/pre-commit` | none |
+| `test-setup/no-network.ts` | `test-setup/no-network.ts` | none |
+| `.gitleaks.toml` | `.gitleaks.toml` | rules rewritten for a Solana key and Coingecko and Jupiter API keys |
+| `scripts/gitleaks-selftest.sh` | `scripts/gitleaks-selftest.sh` | cases rewritten for those rules |
+| `.github/workflows/ci.yml` | `.github/workflows/ci.yml` | licence check added; Semgrep and Foundry jobs left out |
+| `tsconfig.json`, `eslint.config.js`, `vitest.config.ts`, `.prettierrc.json`, `.prettierignore`, `.nvmrc` | same names | paths and coverage exclusions |
+
+The Semgrep job is left out because the Semgrep command-line tool is LGPL-2.1, and this project uses no GPL,
+AGPL or LGPL code. The Foundry job checked Solidity contracts, and this project has none.
+
+New in this repository: `scripts/license-check.mjs` and its test.
+
+## Coingecko client
+
+The Coingecko client is new code, written from the public Coingecko API documentation. As the project rules
+require, the client pattern of the earlier `001` project is used as a concept only; none of its code is here.
+
+## Data
+
+- Coingecko API data is credited wherever it is shown, with a "Powered by Coingecko API" line that links to
+  https://www.coingecko.com/en/api, as the Coingecko attribution guide asks. Data from any other provider is
+  never credited to Coingecko.
+- Swap quotes come from the Jupiter Swap API and are labelled as Jupiter quotes.
+- Recorded fixtures in `fixtures/` say where each answer came from and whether it is a live recording or an
+  example taken from the provider's public API reference.
+
+## Dependencies
+
+Development dependencies only so far. `scripts/license-check.mjs` runs in CI and fails on any installed
+package under a GPL, AGPL or LGPL licence, or one that declares no licence.
+
+## MIT licence of claw-guard-perps-public
+
+```
+MIT License
+
+Copyright (c) 2026 Patrick Baur (RUNECLAW)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

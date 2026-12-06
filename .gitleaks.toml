@@ -1,0 +1,49 @@
+# gitleaks config: the default rules plus Claw Guard Price Check rules. Self-tested by scripts/gitleaks-selftest.sh.
+# Adapted from claw-guard-perps-public (MIT, Copyright (c) 2026 Patrick Baur (RUNECLAW)). See PROVENANCE.md.
+title = "claw-guard-price-check"
+
+[extend]
+useDefault = true
+
+# A 32-byte hex secret (an ed25519 seed written as hex) assigned to a *KEY / *SECRET name.
+# Bare 64 hex characters are NOT flagged on purpose: receipt hashes and the anchored root look the same.
+[[rules]]
+id = "cgpc-hex-secret-assignment"
+description = "Hex secret assigned to a key or secret name"
+regex = '''(?i)[A-Z0-9_]*(?:KEY|SECRET)["']?\s*[:=]\s*["']?(?:0x)?[0-9a-f]{64}\b'''
+keywords = ["key", "secret"]
+
+# A Solana keypair: a JSON array of 64 byte values (the seed followed by the public key).
+[[rules]]
+id = "cgpc-solana-keypair-array"
+description = "Solana keypair (array of 64 byte values)"
+regex = '''\[\s*(?:\d{1,3}\s*,\s*){63}\d{1,3}\s*\]'''
+
+# A base58 secret key (64 bytes, 86 to 88 characters) assigned to a *KEY / *SECRET / *KEYPAIR name.
+# A bare base58 string of that length is NOT flagged on purpose: transaction signatures look the same.
+[[rules]]
+id = "cgpc-solana-base58-secret-assignment"
+description = "Base58 Solana secret key assigned to a key or secret name"
+regex = '''(?i)[A-Z0-9_]*(?:KEY|SECRET|KEYPAIR)["']?\s*[:=]\s*["']?[1-9A-HJ-NP-Za-km-z]{86,88}\b'''
+keywords = ["key", "secret", "keypair"]
+
+# Any value assigned to an *API_KEY name (Coingecko, Jupiter). The example env file leaves these empty.
+[[rules]]
+id = "cgpc-api-key-assignment"
+description = "A value assigned to an API key name"
+regex = '''(?i)[A-Z0-9_]*API_KEY["']?\s*[:=]\s*["']?[A-Za-z0-9_\-]{16,}'''
+keywords = ["api_key"]
+
+# A Coingecko API key by its prefix, wherever it appears.
+[[rules]]
+id = "cgpc-coingecko-api-key"
+description = "Coingecko API key"
+regex = '''\bCG-[A-Za-z0-9]{20,}\b'''
+keywords = ["cg-"]
+
+# A Jupiter API key by its prefix, wherever it appears.
+[[rules]]
+id = "cgpc-jupiter-api-key"
+description = "Jupiter API key"
+regex = '''\bjup_[A-Za-z0-9]{20,}\b'''
+keywords = ["jup_"]

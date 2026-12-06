@@ -1,0 +1,7 @@
+pnpm-lock.yaml
+coverage/
+dist/
+runs/
+# Recorded API answers are kept byte for byte as the recorder wrote them.
+fixtures/
+*.md
