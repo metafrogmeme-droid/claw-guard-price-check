@@ -9,6 +9,10 @@
 //   answers with a key instead.
 //
 // Every request here is a read. Nothing is signed and nothing is sent to a chain.
+//
+// Names on the command line pick what to record, so one new fixture does not re-record the others: a provider
+// (`pnpm fixtures:record coingecko`) or a file (`pnpm fixtures:record coingecko/rwas-list.example.json`).
+// Without a name, everything is recorded.
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
@@ -25,6 +29,11 @@ const MINT = {
 
 const JUPITER_ORDER = 'https://api.jup.ag/swap/v2/order';
 const COINGECKO_SPEC = 'https://docs.coingecko.com/openapi-specs/demo-api.json';
+
+const picked = process.argv.slice(2);
+/** Whether the fixture file (as "provider/name.json") is one to record in this run. */
+const wanted = (file: string): boolean =>
+  picked.length === 0 || picked.some((p) => file === p || file.startsWith(`${p}/`));
 
 const sleep = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
 const rec = (v: unknown): Record<string, unknown> =>
@@ -61,7 +70,7 @@ async function jupiter(): Promise<void> {
       note: 'Swap 50 USDC for TSLAx (Tesla xStock), slippage 0.5 %.',
     },
   ] as const;
-  for (const q of quotes) {
+  for (const q of quotes.filter((x) => wanted(x.file))) {
     const path = `/swap/v2/order?${new URLSearchParams(q.query.map(([k, v]): [string, string] => [k, v])).toString()}`;
     const res = await fetch(`https://api.jup.ag${path}`, { headers: key === '' ? {} : { 'x-api-key': key } });
     if (!res.ok) throw new Error(`Jupiter answered HTTP ${String(res.status)} for ${path}`);
@@ -87,7 +96,7 @@ async function solana(): Promise<void> {
     ['devnet', 'https://api.devnet.solana.com'],
     ['testnet', 'https://api.testnet.solana.com'],
   ] as const;
-  for (const [cluster, url] of nodes) {
+  for (const [cluster, url] of nodes.filter(([c]) => wanted(`solana/genesis.${c}.json`))) {
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -130,60 +139,71 @@ function example(spec: Record<string, unknown>, path: string): unknown {
   return found;
 }
 
+/** A documented example to record: its file, the spec path it comes from, and its request line and note. */
+interface ExampleFixture {
+  readonly file: string;
+  readonly path: string;
+  readonly request: (body: unknown) => string;
+  readonly note: string;
+}
+
+const EXAMPLES: readonly ExampleFixture[] = [
+  {
+    file: 'coingecko/tokens-multi.example.json',
+    path: '/onchain/networks/{network}/tokens/multi/{addresses}',
+    request: (body) => {
+      const addresses = (rec(body)['data'] as unknown[]).map((t) =>
+        String(rec(rec(t)['attributes'])['address']),
+      );
+      return `GET /onchain/networks/solana/tokens/multi/${addresses.join(',')}?include=top_pools`;
+    },
+    note: 'Response example of GET /onchain/networks/{network}/tokens/multi/{addresses} in the Coingecko API reference. The request line is the one this client sends for the tokens in the example.',
+  },
+  {
+    file: 'coingecko/token-info.example.json',
+    path: '/onchain/networks/{network}/tokens/{address}/info',
+    request: (body) =>
+      `GET /onchain/networks/solana/tokens/${String(rec(rec(rec(body)['data'])['attributes'])['address'])}/info`,
+    note: 'Response example of GET /onchain/networks/{network}/tokens/{address}/info in the Coingecko API reference. The request line is the one this client sends for the token in the example.',
+  },
+  {
+    file: 'coingecko/rwa.example.json',
+    path: '/rwas/{id}',
+    request: (body) => `GET /rwas/${String(rec(body)['id'])}?tokens=true&tokenized_market_data=true`,
+    note: 'Response example of GET /rwas/{id} in the Coingecko API reference. The request line is the one this client sends for that asset; the example also carries perps market data, which this client does not ask for.',
+  },
+  {
+    file: 'coingecko/rwas-list.example.json',
+    path: '/rwas/list',
+    request: () => 'GET /rwas/list?asset_type=stock',
+    note: 'Response example of GET /rwas/list in the Coingecko API reference. The request line is the one this client sends, for stocks only; the example also lists a commodity, which this client leaves out.',
+  },
+];
+
 async function coingeckoExamples(): Promise<void> {
+  const examples = EXAMPLES.filter((e) => wanted(e.file));
+  if (examples.length === 0) return;
   const res = await fetch(COINGECKO_SPEC);
   if (!res.ok) throw new Error(`the Coingecko spec answered HTTP ${String(res.status)}`);
   const spec = rec(await res.json());
   const recordedAt = new Date().toISOString();
   const why =
     'The figures are the reference examples, not market data from the recording date. To be re-recorded live with a key in M1.';
-
-  const multi = example(spec, '/onchain/networks/{network}/tokens/multi/{addresses}');
-  const addresses = (rec(multi)['data'] as unknown[]).map((t) =>
-    String(rec(rec(t)['attributes'])['address']),
-  );
-  await save(
-    'coingecko/tokens-multi.example.json',
-    {
-      provider: 'coingecko',
-      origin: 'documented-example',
-      source: COINGECKO_SPEC,
-      request: `GET /onchain/networks/solana/tokens/multi/${addresses.join(',')}?include=top_pools`,
-      recordedAt,
-      note: `Response example of GET /onchain/networks/{network}/tokens/multi/{addresses} in the Coingecko API reference. The request line is the one this client sends for the tokens in the example. ${why}`,
-    },
-    multi,
-  );
-
-  const info = example(spec, '/onchain/networks/{network}/tokens/{address}/info');
-  const infoAddress = String(rec(rec(rec(info)['data'])['attributes'])['address']);
-  await save(
-    'coingecko/token-info.example.json',
-    {
-      provider: 'coingecko',
-      origin: 'documented-example',
-      source: COINGECKO_SPEC,
-      request: `GET /onchain/networks/solana/tokens/${infoAddress}/info`,
-      recordedAt,
-      note: `Response example of GET /onchain/networks/{network}/tokens/{address}/info in the Coingecko API reference. The request line is the one this client sends for the token in the example. ${why}`,
-    },
-    info,
-  );
-
-  const rwa = example(spec, '/rwas/{id}');
-  const rwaId = String(rec(rwa)['id']);
-  await save(
-    'coingecko/rwa.example.json',
-    {
-      provider: 'coingecko',
-      origin: 'documented-example',
-      source: COINGECKO_SPEC,
-      request: `GET /rwas/${rwaId}?tokens=true&tokenized_market_data=true`,
-      recordedAt,
-      note: `Response example of GET /rwas/{id} in the Coingecko API reference. The request line is the one this client sends for that asset; the example also carries perps market data, which this client does not ask for. ${why}`,
-    },
-    rwa,
-  );
+  for (const e of examples) {
+    const body = example(spec, e.path);
+    await save(
+      e.file,
+      {
+        provider: 'coingecko',
+        origin: 'documented-example',
+        source: COINGECKO_SPEC,
+        request: e.request(body),
+        recordedAt,
+        note: `${e.note} ${why}`,
+      },
+      body,
+    );
+  }
 }
 
 await jupiter();

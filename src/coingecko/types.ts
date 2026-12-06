@@ -77,11 +77,21 @@ export interface RwaAsset {
   readonly updatedAt: string | undefined;
 }
 
+/** From /rwas/list?asset_type=stock: a stock Coingecko tracks tokens of. */
+export interface RwaListItem {
+  readonly id: string;
+  /** The stock's own symbol, for example "TSLA". */
+  readonly symbol: string;
+  readonly name: string;
+}
+
 export interface CoingeckoSource {
   /** Market data for up to 30 tokens in one call. Tokens Coingecko does not know are left out. */
   tokens(network: Network, addresses: readonly string[]): Promise<Sourced<readonly TokenMarket[]>>;
   tokenInfo(network: Network, address: string): Promise<Sourced<TokenInfo>>;
   rwa(id: string): Promise<Sourced<RwaAsset>>;
+  /** The stocks Coingecko lists as real-world assets. */
+  stocks(): Promise<Sourced<readonly RwaListItem[]>>;
 }
 
 export class CoingeckoError extends Error {

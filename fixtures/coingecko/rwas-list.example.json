@@ -1,0 +1,24 @@
+{
+  "_fixture": {
+    "provider": "coingecko",
+    "origin": "documented-example",
+    "source": "https://docs.coingecko.com/openapi-specs/demo-api.json",
+    "request": "GET /rwas/list?asset_type=stock",
+    "recordedAt": "2026-12-06T16:41:03.392Z",
+    "note": "Response example of GET /rwas/list in the Coingecko API reference. The request line is the one this client sends, for stocks only; the example also lists a commodity, which this client leaves out. The figures are the reference examples, not market data from the recording date. To be re-recorded live with a key in M1."
+  },
+  "body": [
+    {
+      "id": "gold",
+      "symbol": "XAU",
+      "name": "Gold",
+      "asset_type": "commodity"
+    },
+    {
+      "id": "ibm",
+      "symbol": "IBM",
+      "name": "IBM",
+      "asset_type": "stock"
+    }
+  ]
+}
