@@ -16,7 +16,13 @@ import {
 } from '../http.js';
 import type { Sourced } from '../sourced.js';
 import { isSlippageBps, requestProblem, U64_MAX } from './request.js';
-import { QuoteError, type QuoteRequest, type QuoteSource, type SwapQuote } from './types.js';
+import {
+  QuoteError,
+  QuoteMismatchError,
+  type QuoteRequest,
+  type QuoteSource,
+  type SwapQuote,
+} from './types.js';
 
 export const JUPITER_ROOT = 'https://api.jup.ag';
 
@@ -43,19 +49,23 @@ function rawAmount(v: unknown, field: string): bigint {
   return n;
 }
 
-/** The quote in an answer. Throws QuoteError when it is malformed or answers another swap than `request`. */
+/**
+ * The quote in an answer. Throws QuoteMismatchError when it answers another swap than `request`, and
+ * QuoteError when it cannot be read.
+ */
 export function parseOrder(body: unknown, request: QuoteRequest): SwapQuote {
   const b = record(body);
   if (b === undefined) throw new QuoteError('Jupiter answered something that is not a quote');
   const reason = text(b['error']);
   if (reason !== undefined) throw new QuoteError(`Jupiter: ${brief(reason)}`);
   if (b['inputMint'] !== request.inputMint || b['outputMint'] !== request.outputMint) {
-    throw new QuoteError('Jupiter quoted another pair of mints than the one asked for');
+    throw new QuoteMismatchError('Jupiter quoted another pair of mints than the one asked for');
   }
-  if (b['swapMode'] !== 'ExactIn') throw new QuoteError('Jupiter quoted another swap mode than ExactIn');
+  if (b['swapMode'] !== 'ExactIn')
+    throw new QuoteMismatchError('Jupiter quoted another swap mode than ExactIn');
   const inAmount = rawAmount(b['inAmount'], 'inAmount');
   if (inAmount !== request.amount)
-    throw new QuoteError('Jupiter quoted another amount than the one asked for');
+    throw new QuoteMismatchError('Jupiter quoted another amount than the one asked for');
   const outAmount = rawAmount(b['outAmount'], 'outAmount');
   const minOutAmount = rawAmount(b['otherAmountThreshold'], 'otherAmountThreshold');
   if (minOutAmount > outAmount) throw new QuoteError('Jupiter: the least amount out is above the amount out');
@@ -63,7 +73,7 @@ export function parseOrder(body: unknown, request: QuoteRequest): SwapQuote {
   if (!isSlippageBps(slippageBps))
     throw new QuoteError('Jupiter: slippageBps is not a whole number from 0 to 10000');
   if (request.slippageBps !== undefined && slippageBps > request.slippageBps) {
-    throw new QuoteError(
+    throw new QuoteMismatchError(
       `Jupiter quoted ${slippageBps} bps of slippage, more than the ${request.slippageBps} asked for`,
     );
   }
