@@ -1,6 +1,6 @@
 // The append-only receipt journal: JSON Lines, one receipt per line, each line the receipt's canonical JSON.
 // Appends are queued, so concurrent checks never fork the chain, and a journal whose chain does not verify is
-// never extended.
+// never extended. A check builds its receipt inside the queue (appendWith), from the receipts before it.
 //
 // Adapted from claw-guard-perps-public (MIT, Copyright (c) 2026 Patrick Baur (RUNECLAW)),
 // src/receipts/journal.ts at 41326122: the chain is verified when the journal is opened, lines are canonical
@@ -46,7 +46,16 @@ export interface AppendFields {
   readonly data: Readonly<Record<string, unknown>>;
 }
 
-export class Journal {
+/** Where a check writes its receipt: the journal, or a test's stand-in for it. */
+export interface ReceiptLog {
+  /**
+   * Append the receipt `make` builds from every receipt before it. Appends run one at a time, so `make` sees
+   * every receipt of the appends queued ahead of it.
+   */
+  appendWith(make: (receipts: readonly Receipt[]) => AppendFields): Promise<Receipt>;
+}
+
+export class Journal implements ReceiptLog {
   readonly #receipts: Receipt[];
   #queue: Promise<unknown> = Promise.resolve();
 
@@ -84,8 +93,18 @@ export class Journal {
 
   /** Append one receipt and write it. Calls are queued, so the chain never forks. */
   append(fields: AppendFields): Promise<Receipt> {
+    return this.appendWith(() => fields);
+  }
+
+  /**
+   * Append the receipt `make` builds from the receipts already in the journal. `make` runs in the queue, after
+   * every append queued before it has been written, so a decision that depends on the journal (such as the
+   * day's total under a cap) cannot be taken twice on the same state. When `make` throws, only this append
+   * fails and nothing is written for it.
+   */
+  appendWith(make: (receipts: readonly Receipt[]) => AppendFields): Promise<Receipt> {
     const next = this.#queue.then(async () => {
-      const r = nextReceipt(this.head, { ...fields, ts: this.now().toISOString() });
+      const r = nextReceipt(this.head, { ...make(this.#receipts), ts: this.now().toISOString() });
       await appendFile(this.path, `${canonicalJson(r)}\n`, 'utf8');
       this.#receipts.push(r);
       return r;
