@@ -44,6 +44,31 @@ export class SlidingWindow {
   }
 }
 
+/** What a read-only GET answered. `body` is the parsed JSON, or undefined when the body is not JSON. */
+export interface JsonAnswer {
+  readonly status: number;
+  readonly retryAfter: string | null;
+  readonly body: unknown;
+}
+
+/** One read-only GET that gives up after `timeoutMs`. Rejects only when no answer came. */
+export async function getJson(
+  fetchFn: FetchLike,
+  url: string,
+  headers: Readonly<Record<string, string>>,
+  timeoutMs: number,
+): Promise<JsonAnswer> {
+  const res = await fetchFn(url, { method: 'GET', headers, signal: AbortSignal.timeout(timeoutMs) });
+  const raw = await res.text();
+  let body: unknown;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    body = undefined;
+  }
+  return { status: res.status, retryAfter: res.headers.get('retry-after'), body };
+}
+
 /** The message of a thrown value, for an error of our own. */
 export function errorText(e: unknown): string {
   return e instanceof Error ? e.message : 'unknown error';
