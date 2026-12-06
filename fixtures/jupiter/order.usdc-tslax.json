@@ -1,0 +1,87 @@
+{
+  "_fixture": {
+    "provider": "jupiter",
+    "origin": "live-recording",
+    "source": "https://api.jup.ag/swap/v2/order",
+    "request": "GET /swap/v2/order?inputMint=EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v&outputMint=XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB&amount=50000000&slippageBps=50",
+    "recordedAt": "2026-12-06T13:39:02.657Z",
+    "note": "Swap 50 USDC for TSLAx (Tesla xStock), slippage 0.5 %. Keyless. Quote only: no taker, so no transaction."
+  },
+  "body": {
+    "swapType": "aggregator",
+    "inAmount": "50000000",
+    "outAmount": "12190413",
+    "otherAmountThreshold": "12129460",
+    "swapMode": "ExactIn",
+    "slippageBps": 50,
+    "priceImpactPct": "-0.011440079685397059",
+    "routePlan": [
+      {
+        "percent": 40.72,
+        "bps": 4072,
+        "usdValue": 20.352411106879504,
+        "swapInfo": {
+          "ammKey": "7hSCMWNJXhpJX213XhzZR7aDD4hfMnbYQtB24qHXDA28",
+          "label": "Denali",
+          "inputMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+          "outputMint": "TSLAqBbv4CNCnzWFeB7LmydAyEiNMJtve7DYKLpdK4S",
+          "inAmount": "20360145",
+          "outAmount": "49623"
+        }
+      },
+      {
+        "percent": 100,
+        "bps": 10000,
+        "usdValue": 20.352411106879504,
+        "swapInfo": {
+          "ammKey": "8k2c9Kiavx5pbWc2dmzhL7vFp11sLgMcKFfSueq8haAh",
+          "label": "Meteora DLMM",
+          "inputMint": "TSLAqBbv4CNCnzWFeB7LmydAyEiNMJtve7DYKLpdK4S",
+          "outputMint": "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB",
+          "inAmount": "49623",
+          "outAmount": "4968748"
+        }
+      },
+      {
+        "percent": 59.28,
+        "bps": 5928,
+        "usdValue": 29.628952122195898,
+        "swapInfo": {
+          "ammKey": "9p7abUFv31ycgu9kckvnoqMMvBy67dqTDM2m6HP9xokN",
+          "label": "Whirlpool",
+          "inputMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+          "outputMint": "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB",
+          "inAmount": "29639855",
+          "outAmount": "7233867"
+        }
+      }
+    ],
+    "feeMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+    "feeBps": 10,
+    "platformFee": {
+      "feeBps": 10,
+      "feeMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+    },
+    "signatureFeeLamports": 0,
+    "signatureFeePayer": null,
+    "prioritizationFeeLamports": 0,
+    "prioritizationFeePayer": null,
+    "rentFeeLamports": 0,
+    "rentFeePayer": null,
+    "transaction": null,
+    "gasless": false,
+    "jitOptimized": false,
+    "taker": null,
+    "inputMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+    "outputMint": "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB",
+    "router": "metis",
+    "guaranteedPrice": false,
+    "requestId": "01a24b94-56bf-772b-929b-9a95ce5a50ea",
+    "inUsdValue": 49.9813632290754,
+    "outUsdValue": 49.40957245095,
+    "swapUsdValue": 49.9813632290754,
+    "priceImpact": -1.144007968539706,
+    "mode": "manual",
+    "totalTime": 176
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "_fixture": {
+    "provider": "solana",
+    "origin": "live-recording",
+    "source": "https://api.testnet.solana.com",
+    "request": "POST getGenesisHash",
+    "recordedAt": "2026-12-06T13:39:05.589Z",
+    "note": "The testnet public RPC node's answer to getGenesisHash."
+  },
+  "body": {
+    "jsonrpc": "2.0",
+    "result": "4uhcVJyU9pJkvQyS88uRDiswHXSCkY3zQawwpjk2NsNY",
+    "id": 1
+  }
+}
