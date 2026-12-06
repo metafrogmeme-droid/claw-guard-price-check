@@ -235,8 +235,10 @@ arrives, the client is tested against Coingecko's own documented examples (5.4).
 | a stock token's Solana mints and market price | `GET /rwas/{id}?tokens=true&tokenized_market_data=true` | `STOCK_TOKEN_NOT_LISTED`, `STOCK_PRICE_GAP_TOO_WIDE` | 60 s (one answer carries both) |
 | named top holders (paid plans) | `GET /onchain/networks/solana/tokens/{address}/top_holders` | detail for `HOLDERS_*` | 10 min |
 
-Solana's network id is `solana`. Prices and reserves arrive as decimal strings and are kept as strings until
-the rule maths, which uses exact decimal arithmetic on raw units (no floating point for money).
+Solana's network id is `solana`. The onchain endpoints send prices and reserves as decimal strings. They stay
+strings until the rule maths, which uses exact decimal arithmetic on raw units (no floating point for money).
+`/rwas/{id}` sends the stock tokens' market price as a JSON number instead. It is read as the shortest decimal
+that reads back as the same number (`4325.388412841455` in the documented example).
 
 **Rate limits** (checked 6 Dec): Demo 100 calls a minute; the Analyst key 500 calls a minute and 500,000 calls,
 until 31 Dec. Every request counts, 4xx and 5xx included. The client keeps a sliding one-minute window below
@@ -473,9 +475,11 @@ submitting are the owner's steps, not part of any of these PRs.
 13. **Holder detail.** `top_holders` (named wallets) is a paid-plan endpoint. Check what the Analyst key
     includes once it arrives.
 14. **Stock token symbols.** `/rwas/list` gives stock symbols, not token symbols, so a token is matched by its
-    symbol: the stock's symbol plus at most 2 characters, then exactly a token symbol in the stock's entry. A
-    token named exactly like the stock ("TSLA") is not taken for a stock token, so it gets neither the stock
-    rules nor the expected-authority pass. Is that the line we want?
+    symbol: the stock's symbol plus at most 2 characters, then exactly a token symbol in the stock's entry. So
+    a token named exactly like the stock ("TSLA") is a stock token only if the stock's entry lists a token
+    with that very symbol, on any chain; on a mint the entry does not give for Solana, it is then
+    `STOCK_TOKEN_NOT_LISTED`. If the entry lists none, the token gets neither the stock rules nor the
+    expected-authority pass. Is that the line we want?
 15. **No holder data.** When Coingecko gives no top-10 holder share, the check answers `DATA_UNAVAILABLE`
     (block), as for any missing figure. Some young tokens may have none yet. Block, or hold for an OK?
 16. **What the daily cap counts.** The trades the gate allowed that day, whether or not the agent signed them;
