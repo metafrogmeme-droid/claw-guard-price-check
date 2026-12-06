@@ -332,10 +332,11 @@ Every rule gets two tests in M1: one fixture that triggers it and one that does 
 - **Anchor transaction**: a legacy message with one signer (the anchor key, which is also the fee payer) and
   exactly one instruction, to the Memo program, whose data is exactly the expected memo. Nothing else: no
   other program, no lookup table, no transfer, only the fee payer writable, the expected recent blockhash.
-- **Order in the sender**: build the message, check those exact bytes against the expectation, check the
-  node's genesis hash (devnet only), sign that same buffer, send, then read the status. Tests show that on a
-  mainnet, testnet, unknown or silent node neither the signer nor `sendTransaction` is ever called. Once a
-  signature exists, nothing throws: the result always carries the signature, computed locally.
+- **Order in the sender**: check the node's genesis hash (devnet only), read a recent blockhash, build the
+  message, check those exact bytes against the expectation, sign that same buffer, send (MVP: then read the
+  status). Tests show that on a mainnet, testnet, local, unknown or silent node the genesis hash is the only
+  call made: no blockhash is read, the signer is never called and nothing is sent. Once a signature exists,
+  nothing throws: the result always carries the signature, computed locally.
 
 ## 8. Entry points
 

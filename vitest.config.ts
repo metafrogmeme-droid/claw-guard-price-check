@@ -10,6 +10,8 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts'],
+      // Process entry points only: they wire run.ts and page.ts, which are tested, to the process and a socket.
+      exclude: ['src/cli/main.ts', 'src/web/server.ts'],
       reporter: ['text', 'json-summary'],
       thresholds: { lines: 95, branches: 90, functions: 95, statements: 95 },
     },

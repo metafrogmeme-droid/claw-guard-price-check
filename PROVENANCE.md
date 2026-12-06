@@ -33,6 +33,9 @@ private or public.
 | `src/chain/solana/signer.ts` | `src/chain/solana/signer.ts` | interface renamed to `AnchorSigner` |
 | `test/fixtures/solana/wire.ts` | `test/fixtures/solana/wire.ts` | trimmed to the message builder |
 | `test/solana-base58.test.ts`, `test/solana-bytes.test.ts`, `test/solana-message.test.ts`, `test/solana-signer.test.ts`, `test/solana-rpc.test.ts`, `test/solana-network.test.ts` | `test/solana-core.test.ts`, `test/solana-network.test.ts`, `test/solana-txguard.test.ts`, `test/solana-txguard-refusals.test.ts`, `test/solana-simulation-send.test.ts` | split by module; cases for code that was not ported are left out |
+| `src/chain/solana/anchor.ts` | `src/chain/solana/sender.ts` | adapted: the order of checks and the rule that nothing throws once a signature exists; flag, simulation and owner prompt left out |
+| `test/anchor.test.ts` | `test/fixtures/solana/rpc.ts`, `test/solana-send-failure.test.ts` | adapted: the in-memory node and the cases where nothing is signed off devnet, for the Memo anchor |
+| `test/receipts.test.ts` | `test/receipts.test.ts` | adapted: sha256 in place of keccak256, no per-receipt signature |
 
 The Semgrep job is left out because the Semgrep command-line tool is LGPL-2.1, and this project uses no GPL,
 AGPL or LGPL code. The Foundry job checked Solidity contracts, and this project has none.
