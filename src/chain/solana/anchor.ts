@@ -11,8 +11,12 @@
 // src/chain/solana/sender.ts at 41326122: the order of checks and the rule that nothing throws once a signature
 // exists. The perps flag, simulation and owner prompt are left out: the anchor signs one Memo and nothing else.
 // See PROVENANCE.md.
-import type { AnchorGuardCode } from './anchor-guard.js';
-import type { AnchorMessageInput, JournalHead } from './memo.js';
+import { brief, errorText } from '../../http.js';
+import { guardAnchor, type AnchorGuardCode } from './anchor-guard.js';
+import { encodeBase58 } from './base58.js';
+import { anchorMemo, buildAnchorMessage, type AnchorMessageInput, type JournalHead } from './memo.js';
+import { encodeTransaction } from './message.js';
+import { requireDevnet } from './network.js';
 import type { SolanaRpc } from './rpc.js';
 import type { AnchorSigner } from './signer.js';
 
@@ -43,15 +47,81 @@ export type AnchorResult =
       readonly sendError?: string;
     };
 
+type NotSent = Extract<AnchorResult, { readonly sent: false }>;
+
+/** A result that says nothing left this process, with the reason as one sentence or more. */
+function refused(why: string, nothing = 'Nothing was signed or sent.'): NotSent {
+  return { sent: false, reason: `${/[.!?]$/.test(why) ? why : `${why}.`} ${nothing}` };
+}
+
 export class AnchorSender {
   readonly address: string;
+  readonly #rpc: SolanaRpc;
+  readonly #signer: AnchorSigner;
+  readonly #build: (input: AnchorMessageInput) => Uint8Array;
 
-  constructor(_o: AnchorSenderOptions) {
-    throw new Error('not implemented');
+  constructor(o: AnchorSenderOptions) {
+    this.#rpc = o.rpc;
+    this.#signer = o.signer;
+    this.#build = o.buildMessage ?? buildAnchorMessage;
+    this.address = o.signer.address;
   }
 
   /** Anchor one journal head on devnet. Resolves with what happened; it does not throw. */
-  anchor(_head: JournalHead): Promise<AnchorResult> {
-    return Promise.reject(new Error('not implemented'));
+  async anchor(head: JournalHead): Promise<AnchorResult> {
+    let memo: string;
+    try {
+      memo = anchorMemo(head);
+    } catch (e) {
+      return refused(`the journal head cannot be anchored: ${errorText(e)}`);
+    }
+    try {
+      await requireDevnet(this.#rpc);
+    } catch (e) {
+      return refused(errorText(e));
+    }
+    let recentBlockhash: string;
+    try {
+      recentBlockhash = await this.#rpc.getLatestBlockhash();
+    } catch (e) {
+      return refused(`could not read a recent blockhash: ${errorText(e)}`);
+    }
+    const expected: AnchorMessageInput = { payer: this.address, recentBlockhash, memo };
+    let message: Uint8Array;
+    try {
+      // a private copy: the bytes the guard checks are the bytes that are signed
+      message = Uint8Array.from(this.#build(expected));
+    } catch (e) {
+      return refused(`could not build the anchor message: ${errorText(e)}`);
+    }
+    const guard = guardAnchor(message, expected);
+    if (!guard.ok) return { ...refused(guard.reason), codes: guard.codes };
+
+    let wire: Uint8Array;
+    let signature: string;
+    try {
+      const bytes = this.#signer.sign(message);
+      wire = encodeTransaction(bytes, message);
+      signature = encodeBase58(bytes);
+    } catch (e) {
+      return refused(`could not sign: ${errorText(e)}`, 'Nothing was sent.');
+    }
+
+    // A signature exists from here on: report, never throw.
+    let echoed: string;
+    try {
+      echoed = await this.#rpc.sendTransaction(wire);
+    } catch (e) {
+      return { sent: true, signature, memo, sendError: errorText(e) };
+    }
+    if (echoed !== signature) {
+      return {
+        sent: true,
+        signature,
+        memo,
+        sendError: `the node answered with another signature: ${brief(echoed)}`,
+      };
+    }
+    return { sent: true, signature, memo };
   }
 }
