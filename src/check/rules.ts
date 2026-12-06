@@ -1,0 +1,382 @@
+// The rules of docs/PLAN.md section 6, on data the pipeline has gathered. Nothing here fetches anything: each
+// function reads what it is given, adds figures to the report and raises the rules the data calls for. Every
+// comparison is exact (src/check/decimal.ts), and a figure a rule needs that is missing raises
+// DATA_UNAVAILABLE: a check never passes a rule it could not apply.
+import type { RwaAsset, RwaListItem, TokenInfo, TokenMarket } from '../coingecko/types.js';
+import type { QuoteRequest, SwapQuote } from '../quote/types.js';
+import type { Receipt } from '../receipts/receipt.js';
+import type { Sourced } from '../sourced.js';
+import { add, cmp, div, fromLimit, fromRaw, mul, parseDecimal, sub, type Ratio } from './decimal.js';
+import { exactUsd, hours, minutes, percent, quoted, seconds, usd } from './format.js';
+import type { Policy } from './policy.js';
+import type { Report } from './report.js';
+
+const ZERO: Ratio = { n: 0n, d: 1n };
+const ONE: Ratio = { n: 1n, d: 1n };
+const HUNDRED: Ratio = { n: 100n, d: 1n };
+
+/** What the gate knows about the token bought as a tokenized stock. */
+export type StockState =
+  /** Its symbol is not the symbol of a token of any stock Coingecko lists. */
+  | { readonly kind: 'none' }
+  /** The stock data could not be read; DATA_UNAVAILABLE has been raised. */
+  | { readonly kind: 'unknown' }
+  /** Its symbol is the symbol of a token of `stock`: listed when the mint is one Coingecko lists for it. */
+  | {
+      readonly kind: 'listed' | 'not-listed';
+      readonly stock: RwaListItem;
+      readonly asset: Sourced<RwaAsset>;
+      readonly symbol: string;
+      /** The Solana mints Coingecko lists for the stock's tokens with this symbol. */
+      readonly mints: readonly string[];
+    };
+
+export interface MarketData {
+  readonly request: QuoteRequest;
+  readonly quote: SwapQuote;
+  readonly markets: Sourced<readonly TokenMarket[]>;
+  /** Undefined when the call failed; DATA_UNAVAILABLE has been raised. */
+  readonly info: Sourced<TokenInfo> | undefined;
+  readonly stock: StockState;
+}
+
+const dec = (text: string | undefined): Ratio | undefined =>
+  text === undefined ? undefined : parseDecimal(text);
+const above = (value: Ratio, limit: number): boolean => cmp(value, fromLimit(limit)) > 0;
+const below = (value: Ratio, limit: number): boolean => cmp(value, fromLimit(limit)) < 0;
+
+/** An ISO time as Coingecko writes one, in ms; undefined when there is none or it does not read. */
+function isoMs(text: string | undefined): number | undefined {
+  if (text === undefined || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?Z$/.test(text))
+    return undefined;
+  const ms = Date.parse(text);
+  return Number.isNaN(ms) ? undefined : ms;
+}
+
+/** The quote and its age: QUOTE_STALE. */
+export function checkQuote(quote: Sourced<SwapQuote>, policy: Policy, now: Date, report: Report): void {
+  const q = quote.value;
+  report.sourced(
+    'quote',
+    `${q.inAmount.toString()} in, ${q.outAmount.toString()} out, at least ${q.minOutAmount.toString()} out (raw units), slippage ${q.slippageBps} bps`,
+    quote,
+  );
+  const at = Date.parse(quote.provenance.fetchedAt);
+  if (Number.isNaN(at)) {
+    report.raise('QUOTE_STALE', 'the quote has no readable time, so its age is unknown');
+    return;
+  }
+  const age = now.getTime() - at;
+  report.own(
+    'quote age',
+    seconds(age),
+    `the quote time ${quote.provenance.fetchedAt} against the gate's clock at ${now.toISOString()}`,
+  );
+  if (age > policy.quoteMaxAgeSeconds * 1000) {
+    report.raise(
+      'QUOTE_STALE',
+      `the quote is ${seconds(age)} old; your limit is ${policy.quoteMaxAgeSeconds} s`,
+    );
+  }
+}
+
+interface Side {
+  readonly market: TokenMarket | undefined;
+  /** The price in USD, when Coingecko gives one above zero. */
+  readonly price: Ratio | undefined;
+}
+
+/** One token of the swap: PRICE_UNKNOWN and PRICE_STALE. */
+function side(
+  markets: Sourced<readonly TokenMarket[]>,
+  mint: string,
+  which: 'sold' | 'bought',
+  policy: Policy,
+  now: Date,
+  report: Report,
+): Side {
+  const token = `the token ${which} (${mint})`;
+  const market = markets.value.find((t) => t.address === mint);
+  if (market === undefined) {
+    report.sourced(`token ${which}`, `${mint} (not known to Coingecko)`, markets);
+    report.raise('PRICE_UNKNOWN', `Coingecko does not know ${token}`);
+    report.raise('DATA_UNAVAILABLE', `Coingecko has no market data for ${token}`);
+    return { market, price: undefined };
+  }
+  report.sourced(`token ${which}`, `${mint} ${quoted(market.symbol)}`, markets);
+  const price = dec(market.priceUsd);
+  if (price === undefined) report.raise('PRICE_UNKNOWN', `Coingecko has no price for ${token}`);
+  else {
+    report.sourced(`price of the token ${which}`, exactUsd(price), markets);
+    if (price.n === 0n) report.raise('PRICE_UNKNOWN', `Coingecko gives ${token} a price of 0 USD`);
+  }
+  const lastTrade = isoMs(market.lastTradeAt);
+  if (market.lastTradeAt === undefined || lastTrade === undefined) {
+    report.raise('DATA_UNAVAILABLE', `Coingecko gives no last trade time for ${token}`);
+  } else {
+    report.sourced(`last trade of the token ${which}`, market.lastTradeAt, markets);
+    const age = now.getTime() - lastTrade;
+    if (age > policy.priceMaxAgeMinutes * 60_000) {
+      report.raise(
+        'PRICE_STALE',
+        `the last trade of ${token} on Coingecko was at ${market.lastTradeAt}, ${minutes(age)} before the check; your limit is ${policy.priceMaxAgeMinutes} min`,
+      );
+    }
+  }
+  return { market, price: price !== undefined && price.n > 0n ? price : undefined };
+}
+
+/** Whether a live authority on the token bought is expected, and why; "open" when the stock data is missing. */
+function expectation(mint: string, policy: Policy, stock: StockState): string | undefined {
+  if (policy.expectedAuthorityMints.includes(mint)) return 'on your list';
+  if (!policy.listedStockTokensExpectAuthority) return undefined;
+  if (stock.kind === 'listed') return 'a listed stock token';
+  return stock.kind === 'unknown' ? 'open' : undefined;
+}
+
+/** Holders, authorities and the honeypot flag of the token bought. */
+function security(
+  info: Sourced<TokenInfo>,
+  mint: string,
+  policy: Policy,
+  stock: StockState,
+  report: Report,
+): void {
+  const token = `the token bought (${mint})`;
+  const i = info.value;
+  const top10 = dec(i.holders.top10Pct);
+  if (top10 === undefined)
+    report.raise('DATA_UNAVAILABLE', `Coingecko gives no top-10 holder share for ${token}`);
+  else {
+    report.sourced('top-10 holder share of the token bought', percent(top10), info);
+    const share = `the top 10 holders of ${token} hold ${percent(top10)} of it`;
+    if (above(top10, policy.holdersTop10BlockPct)) {
+      report.raise('HOLDERS_TOO_CONCENTRATED', `${share}; your limit is ${policy.holdersTop10BlockPct} %`);
+    } else if (above(top10, policy.holdersTop10NeedsOkPct)) {
+      report.raise('HOLDERS_ABOVE_OK', `${share}; above ${policy.holdersTop10NeedsOkPct} % needs your OK`);
+    }
+  }
+  const expected = expectation(mint, policy, stock);
+  const authorities = [
+    ['mint', i.mintAuthority, 'MINT_AUTHORITY_LIVE'],
+    ['freeze', i.freezeAuthority, 'FREEZE_AUTHORITY_LIVE'],
+  ] as const;
+  for (const [kind, flag, code] of authorities) {
+    const name = `${kind} authority of the token bought`;
+    if (flag === 'no' || expected === undefined) report.sourced(name, flag, info);
+    else if (expected === 'open') {
+      report.sourced(
+        name,
+        `${flag} (expected if it is a listed stock token, which the stock data left open)`,
+        info,
+      );
+    } else report.sourced(name, `${flag} (expected: ${expected})`, info);
+    if (expected !== undefined) continue;
+    if (flag === 'yes') {
+      report.raise(code, `${token} has a live ${kind} authority, and it is not a mint where you expect one`);
+    } else if (flag === 'unknown') {
+      report.raise('SECURITY_UNKNOWN', `Coingecko gives no answer on the ${kind} authority of ${token}`);
+    }
+  }
+  report.sourced('honeypot flag of the token bought', i.honeypot, info);
+  if (i.honeypot === 'yes') report.raise('HONEYPOT_FLAGGED', `Coingecko flags ${token} as a honeypot`);
+}
+
+/** Liquidity and age of the token bought: LIQUIDITY_*, NEW_TOKEN. */
+function market(
+  m: TokenMarket,
+  markets: Sourced<readonly TokenMarket[]>,
+  policy: Policy,
+  now: Date,
+  report: Report,
+): void {
+  const token = `the token bought (${m.address})`;
+  const reserve = dec(m.reserveUsd);
+  if (reserve === undefined)
+    report.raise('DATA_UNAVAILABLE', `Coingecko gives no liquidity figure for ${token}`);
+  else {
+    report.sourced('liquidity of the token bought', usd(reserve), markets);
+    if (below(reserve, policy.liquidityBlockBelowUsd)) {
+      report.raise(
+        'LIQUIDITY_TOO_THIN',
+        `${token} has ${usd(reserve)} of liquidity; your limit is ${policy.liquidityBlockBelowUsd} USD`,
+      );
+    } else if (below(reserve, policy.liquidityNeedsOkBelowUsd)) {
+      report.raise(
+        'LIQUIDITY_BELOW_OK',
+        `${token} has ${usd(reserve)} of liquidity; below ${policy.liquidityNeedsOkBelowUsd} USD needs your OK`,
+      );
+    }
+  }
+  // the token's age is that of its oldest top pool; a pool without a creation time cannot make it older
+  let oldest: { readonly text: string; readonly ms: number } | undefined;
+  for (const p of m.topPools) {
+    const ms = isoMs(p.createdAt);
+    if (p.createdAt !== undefined && ms !== undefined && (oldest === undefined || ms < oldest.ms)) {
+      oldest = { text: p.createdAt, ms };
+    }
+  }
+  if (oldest === undefined) {
+    if (policy.newTokenHours > 0) {
+      report.raise('DATA_UNAVAILABLE', `Coingecko gives no top pool with a creation time for ${token}`);
+    }
+    return;
+  }
+  report.sourced('oldest top pool of the token bought', oldest.text, markets);
+  const age = now.getTime() - oldest.ms;
+  if (age < policy.newTokenHours * 3_600_000) {
+    report.raise(
+      'NEW_TOKEN',
+      `the oldest top pool of ${token} was created at ${oldest.text}, ${hours(age)} before the check; younger than ${policy.newTokenHours} h needs your OK`,
+    );
+  }
+}
+
+/** The tokenized-stock rules: STOCK_TOKEN_NOT_LISTED and STOCK_PRICE_GAP_TOO_WIDE. */
+function stockRules(
+  stock: StockState,
+  quote: SwapQuote,
+  bought: TokenMarket,
+  size: Ratio | undefined,
+  policy: Policy,
+  report: Report,
+): void {
+  if (stock.kind === 'none' || stock.kind === 'unknown') return;
+  const { asset, symbol, mints } = stock;
+  const of = `${quoted(asset.value.name)} (${stock.stock.id})`;
+  const where = mints.length === 0 ? 'on no Solana mint' : `on Solana at ${mints.join(', ')}`;
+  if (stock.kind === 'not-listed') {
+    report.sourced(
+      'stock token',
+      `${quoted(symbol)} is the symbol of a token of ${of}, which Coingecko lists ${where}`,
+      asset,
+    );
+    report.raise(
+      'STOCK_TOKEN_NOT_LISTED',
+      `the token bought calls itself ${quoted(symbol)}, the symbol of a token of ${of}, but its mint ${bought.address} is not one Coingecko lists for it (it lists it ${where})`,
+    );
+    return;
+  }
+  report.sourced(
+    'stock token',
+    `${quoted(symbol)} is a token of ${of}, listed on Solana at ${bought.address}`,
+    asset,
+  );
+  const marketPrice = dec(asset.value.marketPriceUsd);
+  if (marketPrice === undefined || marketPrice.n === 0n) {
+    report.raise('DATA_UNAVAILABLE', `Coingecko gives no market price for the stock token ${of}`);
+    return;
+  }
+  report.sourced('stock token market price', exactUsd(marketPrice), asset);
+  if (size === undefined) return;
+  const limit = `your limit is ${policy.stockPriceGapBlockPct} % above the market price of ${of}`;
+  if (quote.minOutAmount === 0n) {
+    report.computed('stock price gap', 'no bound: the quote accepts 0 out', 'the least amount out is 0');
+    report.raise(
+      'STOCK_PRICE_GAP_TOO_WIDE',
+      `the quote accepts 0 ${quoted(symbol)} out, so the price paid per token has no bound; ${limit}`,
+    );
+    return;
+  }
+  const paid = div(size, fromRaw(quote.minOutAmount, bought.decimals));
+  report.computed('paid per stock token, worst case', usd(paid), 'trade size / least amount out');
+  const gap = mul(sub(div(paid, marketPrice), ONE), HUNDRED);
+  report.computed('stock price gap', percent(gap), 'paid per stock token / stock token market price - 1');
+  if (above(gap, policy.stockPriceGapBlockPct)) {
+    report.raise(
+      'STOCK_PRICE_GAP_TOO_WIDE',
+      `the quote pays up to ${usd(paid)} per ${quoted(symbol)}, ${percent(gap)} above Coingecko's market price of ${exactUsd(marketPrice)}; ${limit}`,
+    );
+  }
+}
+
+/**
+ * Every rule on the Coingecko data and the quote but the daily cap: prices, the price gap, liquidity, age,
+ * holders, authorities, the honeypot flag, stock tokens and the trade size. Returns the trade size in USD at
+ * Coingecko prices, when it is known.
+ */
+export function checkMarkets(data: MarketData, policy: Policy, now: Date, report: Report): Ratio | undefined {
+  const { request, quote, markets } = data;
+  const sold = side(markets, request.inputMint, 'sold', policy, now, report);
+  const bought = side(markets, request.outputMint, 'bought', policy, now, report);
+  let size: Ratio | undefined;
+  if (sold.market !== undefined && sold.price !== undefined) {
+    size = mul(fromRaw(quote.inAmount, sold.market.decimals), sold.price);
+    report.computed('trade size', usd(size), 'amount sold x Coingecko price of the token sold');
+  }
+  if (size !== undefined && bought.market !== undefined && bought.price !== undefined) {
+    const least = mul(fromRaw(quote.minOutAmount, bought.market.decimals), bought.price);
+    report.computed(
+      'least value bought',
+      usd(least),
+      'least amount out x Coingecko price of the token bought',
+    );
+    const gap = mul(div(sub(size, least), size), HUNDRED);
+    report.computed('worst-case price gap', percent(gap), '(trade size - least value bought) / trade size');
+    const worst = `at worst the swap gives ${usd(least)} for ${usd(size)}, a gap of ${percent(gap)}`;
+    if (above(gap, policy.priceGapBlockPct)) {
+      report.raise('PRICE_GAP_TOO_WIDE', `${worst}; your limit is ${policy.priceGapBlockPct} %`);
+    } else if (above(gap, policy.priceGapNeedsOkPct)) {
+      report.raise('PRICE_GAP_ABOVE_OK', `${worst}; above ${policy.priceGapNeedsOkPct} % needs your OK`);
+    }
+  }
+  if (bought.market !== undefined) market(bought.market, markets, policy, now, report);
+  if (data.info !== undefined) security(data.info, request.outputMint, policy, data.stock, report);
+  if (bought.market !== undefined) stockRules(data.stock, quote, bought.market, size, policy, report);
+  if (size !== undefined) {
+    if (above(size, policy.tradeSizeBlockUsd)) {
+      report.raise(
+        'TRADE_SIZE_CAP',
+        `the trade is worth ${usd(size)}; your limit is ${policy.tradeSizeBlockUsd} USD`,
+      );
+    } else if (above(size, policy.tradeSizeNeedsOkUsd)) {
+      report.raise(
+        'TRADE_SIZE_ABOVE_OK',
+        `the trade is worth ${usd(size)}; above ${policy.tradeSizeNeedsOkUsd} USD needs your OK`,
+      );
+    }
+  }
+  return size;
+}
+
+/**
+ * DAILY_SIZE_CAP: the trades the gate allowed on the check's UTC day, read from the receipts before this one,
+ * and this trade. A receipt of an allowed check of the day without a readable size makes the total unknown.
+ */
+export function checkDailyCap(
+  receipts: readonly Receipt[],
+  size: Ratio,
+  policy: Policy,
+  now: Date,
+  report: Report,
+): void {
+  const day = now.toISOString().slice(0, 10);
+  let total = ZERO;
+  const unreadable: number[] = [];
+  for (const r of receipts) {
+    if (r.kind !== 'check' || !r.ts.startsWith(day) || r.data['outcome'] !== 'allowed') continue;
+    const spent = r.data['sizeUsd'];
+    const value = typeof spent === 'string' ? parseDecimal(spent) : undefined;
+    if (value === undefined) unreadable.push(r.seq);
+    else total = add(total, value);
+  }
+  if (unreadable.length > 0) {
+    report.raise(
+      'DATA_UNAVAILABLE',
+      `the receipt journal holds allowed checks of ${day} without a readable size (receipt ${unreadable.join(', ')}), so the day's total is unknown`,
+    );
+    return;
+  }
+  report.own(
+    'allowed today before this check',
+    usd(total),
+    `receipt journal: checks allowed on ${day} (UTC)`,
+  );
+  const after = add(total, size);
+  if (above(after, policy.dailySizeBlockUsd)) {
+    report.raise(
+      'DAILY_SIZE_CAP',
+      `the trades allowed on ${day} (UTC) come to ${usd(total)}; with this one they would be ${usd(after)}, and your limit is ${policy.dailySizeBlockUsd} USD`,
+    );
+  }
+}
