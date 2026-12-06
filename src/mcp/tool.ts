@@ -97,7 +97,7 @@ export function handlePriceCheck(args: unknown): Promise<ToolResult> {
     resolve(
       errorResult(
         problem === undefined
-          ? 'price_check is not built yet: the input is valid, but the check comes in M1 and this tool in the MVP (Fri 11 Dec). Nothing was checked; do not sign on this answer.'
+          ? 'price_check is not built yet: the input is valid, but this tool runs the check from the MVP (Fri 11 Dec). Nothing was checked; do not sign on this answer.'
           : `invalid input: ${problem}`,
       ),
     );

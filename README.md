@@ -16,13 +16,22 @@ project, started on 6 Dec 2026, and not a feature of Claw Guard Perps.
 
 ## Status
 
-**M0: plan and scaffold.** The plan, with the architecture, data sources, rule catalogue, milestones and open
+**M1: core with fixtures.** The plan, with the architecture, data sources, rule catalogue, milestones and open
 questions, is in [docs/PLAN.md](docs/PLAN.md).
 
-M0 delivers, with tests: the three lines, the receipt hash chain and journal, the devnet-only anchor sender
-(tested with fakes; no live anchor yet), and the Coingecko and Jupiter clients behind interfaces (tested
-against recorded fixtures). The CLI, the MCP tool and the web page are stubs: their contracts are tested, and
-they never print a check line yet. The rules themselves come in M1.
+Built and tested so far:
+
+- M0: the three lines, the receipt hash chain and journal, the devnet-only anchor sender (tested with fakes;
+  no live anchor yet), and the Coingecko and Jupiter clients behind interfaces (tested against recorded
+  fixtures).
+- M1: the check pipeline end to end (`src/check/pipeline.ts`), every rule of the catalogue with a case that
+  raises it and one that does not, the owner's policy file (`docs/policy.example.json`), exact decimal
+  arithmetic for money, the caller's own quote, the tokenized-stock check, and a daily cap that holds under
+  concurrent checks. Live Coingecko recordings wait for the API key; until then the Coingecko side is tested
+  on made-up test answers and on Coingecko's documented examples, each labelled as what it is.
+
+The CLI, the MCP tool and the web page are still stubs: their contracts are tested, and they never print a
+check line yet. They run the check from the MVP.
 
 ## Setup
 

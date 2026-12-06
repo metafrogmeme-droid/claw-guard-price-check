@@ -1,5 +1,6 @@
-// The CLI. M0: the commands and exit codes are fixed and tested; `check` is not built yet (M1) and answers so,
-// without printing any of the three check lines.
+// The CLI. Its commands and exit codes are fixed and tested. The check itself is built (src/check/pipeline.ts,
+// M1); the CLI runs it from the MVP. Until then `check` says it is not built yet, without printing any of the
+// three check lines.
 import { requestProblem } from '../quote/request.js';
 
 /** Exit codes. An agent must treat anything but 0 as "not allowed". */
@@ -24,7 +25,7 @@ Before an agent signs a Solana swap, compare its quote with Coingecko data and a
 
 Commands:
   check --in <mint> --out <mint> --amount <raw> [--slippage-bps N] [--policy FILE] [--fixtures] [--json]
-            check one swap (M1)
+            check one swap (MVP)
   anchor    anchor the head of the receipt journal on Solana devnet (MVP)
   verify    check the hash chain of the receipt journal (MVP)
   help      print this text (also --help or -h)
@@ -34,14 +35,14 @@ Options of check:
   --out <mint>        mint of the token the swap buys
   --amount <raw>      amount sold, in raw units of the input token (its smallest unit)
   --slippage-bps N    slippage to ask the quote for, 0 to 10000 basis points
-  --policy FILE       the owner's limits, a JSON file (M1)
+  --policy FILE       the owner's limits, a JSON file like docs/policy.example.json
   --fixtures          answer from the recorded fixtures; every figure is then labelled as a fixture
   --json              print the answer as JSON
 
 Exit codes: 0 allowed, 10 needs your OK, 20 blocked by a rule, 2 usage error, 1 unexpected error,
 69 not built yet. An agent must treat anything but 0 as not allowed.
 
-This is the M0 scaffold: check, anchor and verify are not built yet.`;
+Not built yet in this CLI: check, anchor and verify come with the MVP (Fri 11 Dec).`;
 
 const HELP: readonly string[] = ['help', '--help', '-h'];
 const VALUE_OPTIONS: readonly string[] = ['--in', '--out', '--amount', '--slippage-bps', '--policy'];
@@ -106,7 +107,9 @@ function run(argv: readonly string[], io: CliIo): number {
     case 'check': {
       const problem = checkProblem(args);
       if (problem !== undefined) return usageError(io, `check: ${problem}`);
-      io.err('check: not built yet. The options are valid; the check itself comes in M1 (Wed 9 Dec).');
+      io.err(
+        'check: not built yet in the CLI. The options are valid; the CLI runs the check from the MVP (Fri 11 Dec).',
+      );
       return EXIT.notBuilt;
     }
     case 'anchor':

@@ -1,5 +1,5 @@
-// The web page. M0: the page and the routes are fixed and tested; the check behind the form is not built yet
-// (MVP), so POST /check answers 501 and the page prints none of the three check lines.
+// The web page. The page and the routes are fixed and tested; the check behind the form comes with the MVP, so
+// POST /check answers 501 and the page prints none of the three check lines.
 import { createHash } from 'node:crypto';
 
 import { COINGECKO_CREDIT } from '../sourced.js';
@@ -57,7 +57,7 @@ export function renderPage(): string {
 <body>
 <h1>Claw Guard Price Check</h1>
 <p>Before an agent signs a Solana swap, this page compares its quote with Coingecko data and answers with one line.</p>
-<p class="note">The check is not built yet: this is the M0 scaffold. The form shows what the check will take; sending it answers 501.</p>
+<p class="note">The check is not built yet on this page: it comes with the MVP (Fri 11 Dec). The form shows what the check will take; sending it answers 501.</p>
 <form method="post" action="/check">
 <label>Input mint, the token the swap sells<input name="inputMint" required pattern="${MINT_PATTERN}" autocomplete="off"></label>
 <label>Output mint, the token the swap buys<input name="outputMint" required pattern="${MINT_PATTERN}" autocomplete="off"></label>
