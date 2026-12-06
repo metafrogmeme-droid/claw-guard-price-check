@@ -25,6 +25,14 @@ private or public.
 | `scripts/gitleaks-selftest.sh` | `scripts/gitleaks-selftest.sh` | cases rewritten for those rules |
 | `.github/workflows/ci.yml` | `.github/workflows/ci.yml` | licence check added; Semgrep and Foundry jobs left out |
 | `tsconfig.json`, `eslint.config.js`, `vitest.config.ts`, `.prettierrc.json`, `.prettierignore`, `.nvmrc` | same names | paths and coverage exclusions |
+| `src/chain/solana/base58.ts` | `src/chain/solana/base58.ts` | none |
+| `src/chain/solana/bytes.ts` | `src/chain/solana/bytes.ts` | trimmed to what the message codec uses |
+| `src/chain/solana/message.ts` | `src/chain/solana/message.ts` | comments |
+| `src/chain/solana/network.ts` | `src/chain/solana/network.ts` | comments and error wording; testnet hash exported |
+| `src/chain/solana/rpc.ts` | `src/chain/solana/rpc.ts` | trimmed to the calls the anchor needs |
+| `src/chain/solana/signer.ts` | `src/chain/solana/signer.ts` | interface renamed to `AnchorSigner` |
+| `test/fixtures/solana/wire.ts` | `test/fixtures/solana/wire.ts` | trimmed to the message builder |
+| `test/solana-base58.test.ts`, `test/solana-bytes.test.ts`, `test/solana-message.test.ts`, `test/solana-signer.test.ts`, `test/solana-rpc.test.ts`, `test/solana-network.test.ts` | `test/solana-core.test.ts`, `test/solana-network.test.ts`, `test/solana-txguard.test.ts`, `test/solana-txguard-refusals.test.ts`, `test/solana-simulation-send.test.ts` | split by module; cases for code that was not ported are left out |
 
 The Semgrep job is left out because the Semgrep command-line tool is LGPL-2.1, and this project uses no GPL,
 AGPL or LGPL code. The Foundry job checked Solidity contracts, and this project has none.
