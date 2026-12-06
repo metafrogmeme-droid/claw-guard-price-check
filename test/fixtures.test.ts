@@ -102,6 +102,7 @@ describe('the recorded fixtures', () => {
     );
     expect(coingecko?.map((f) => f._fixture.request)).toEqual([
       'GET /rwas/gold?tokens=true&tokenized_market_data=true',
+      'GET /rwas/list?asset_type=stock',
       'GET /onchain/networks/solana/tokens/8J69rbLTzWWgUJziFY8jeu5tDwEPBwUz4pKBMr5rpump/info',
       'GET /onchain/networks/solana/tokens/multi/8J69rbLTzWWgUJziFY8jeu5tDwEPBwUz4pKBMr5rpump,2g4LS3y2myPe6vj9wTvoBE1wKqxvhnZPoZA9QU9upump?include=top_pools',
     ]);
