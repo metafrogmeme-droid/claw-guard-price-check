@@ -39,14 +39,16 @@ export interface Sourced<T> {
 }
 
 /** "Powered by Coingecko API (https://www.coingecko.com/en/api)". */
-export function creditLine(_credit: Credit): string {
-  throw new Error('not implemented');
+export function creditLine(credit: Credit): string {
+  return `${credit.text} (${credit.url})`;
 }
 
 /**
  * One line naming the source of a value, for the CLI, the MCP text and the receipts:
  * "coingecko GET /onchain/... at 2026-12-06T13:39:06.061Z (live)", or with the fixture label for a fixture.
  */
-export function sourceLine(_p: Provenance): string {
-  throw new Error('not implemented');
+export function sourceLine(p: Provenance): string {
+  const request = `${p.provider} GET ${p.endpoint}`;
+  if (p.mode === 'fixture') return `${request} (${p.fixture?.label ?? 'fixture'})`;
+  return `${request} at ${p.fetchedAt} (${p.mode})`;
 }
