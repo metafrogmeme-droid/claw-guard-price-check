@@ -47,3 +47,15 @@ id = "cgpc-jupiter-api-key"
 description = "Jupiter API key"
 regex = '''\bjup_[A-Za-z0-9]{20,}\b'''
 keywords = ["jup_"]
+
+# Jupiter quotes name each pool they route through as "ammKey": a public Solana address, not a secret. The
+# default generic-api-key rule reads the word "Key" in that field name as a credential. This lets exactly that
+# field, holding a base58 address, through in the recorded Jupiter fixtures, and nothing else: other fields,
+# other files and every other rule still apply there (scripts/gitleaks-selftest.sh checks both sides).
+[[allowlists]]
+description = "Public pool addresses (ammKey) in recorded Jupiter quotes"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''(^|/)fixtures/jupiter/[^/]+\.json$''']
+regexTarget = "match"
+regexes = ['''^ammKey"\s*:\s*"[1-9A-HJ-NP-Za-km-z]{32,44}"?$''']
