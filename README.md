@@ -29,6 +29,9 @@ Built and tested so far:
   arithmetic for money, the caller's own quote, the tokenized-stock check, and a daily cap that holds under
   concurrent checks. Live Coingecko recordings wait for the API key; until then the Coingecko side is tested
   on made-up test answers and on Coingecko's documented examples, each labelled as what it is.
+- The owner's decisions of 7 Dec: the conservative default limits stand; a missing top-10 holder share needs
+  your OK (`HOLDER_DATA_UNAVAILABLE`) instead of blocking; a live mint or freeze authority passes only for
+  USDC, USDT and listed stock-token mints, by mint address; and tests run with stub keys.
 
 The CLI, the MCP tool and the web page are still stubs: their contracts are tested, and they never print a
 check line yet. They run the check from the MVP.
@@ -72,7 +75,7 @@ never commit them.
 
 `pnpm run format:check`, `lint`, `typecheck`, `coverage`, `copy-lint` and `license-check` run in CI with a
 dependency audit and gitleaks (a self-test of the project rules, then the whole history). The pre-commit hook
-runs gitleaks and copy-lint.
+runs gitleaks and copy-lint. Tests use no network, and every key they see is a stub, whatever the shell holds.
 
 ## Data credit
 
