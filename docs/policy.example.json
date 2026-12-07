@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "paused": false,
+  "quoteMaxAgeSeconds": 30,
+  "priceMaxAgeMinutes": 60,
+  "priceGapNeedsOkPct": 1,
+  "priceGapBlockPct": 3,
+  "liquidityNeedsOkBelowUsd": 100000,
+  "liquidityBlockBelowUsd": 10000,
+  "holdersTop10NeedsOkPct": 50,
+  "holdersTop10BlockPct": 80,
+  "newTokenHours": 24,
+  "stockPriceGapBlockPct": 2,
+  "tradeSizeNeedsOkUsd": 250,
+  "tradeSizeBlockUsd": 1000,
+  "dailySizeBlockUsd": 5000,
+  "expectedAuthorityMints": [
+    "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+    "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB"
+  ],
+  "listedStockTokensExpectAuthority": true,
+  "allowlist": null
+}

@@ -41,3 +41,11 @@ export class QuoteError extends Error {
     this.name = 'QuoteError';
   }
 }
+
+/** A quote for another swap than the one asked for: other mints, amount, swap mode, or more slippage. */
+export class QuoteMismatchError extends QuoteError {
+  constructor(message: string) {
+    super(message);
+    this.name = 'QuoteMismatchError';
+  }
+}

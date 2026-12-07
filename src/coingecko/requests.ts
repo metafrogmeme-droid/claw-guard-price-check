@@ -9,8 +9,8 @@ export const MAX_TOKENS_PER_CALL = 30;
 
 const NETWORKS: readonly string[] = ['solana'];
 /** A Coingecko asset id: lowercase words joined by single hyphens. */
-const ASSET_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const MAX_ASSET_ID = 100;
+export const ASSET_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const MAX_ASSET_ID = 100;
 
 function checkNetwork(network: Network): void {
   if (!NETWORKS.includes(network))
@@ -39,6 +39,9 @@ export function tokenInfoPath(network: Network, address: string): string {
   checkAddress(address);
   return `/onchain/networks/${network}/tokens/${address}/info`;
 }
+
+/** Path and query for the list of stocks among the real-world assets. */
+export const STOCKS_PATH = '/rwas/list?asset_type=stock';
 
 /** Path and query for one real-world asset with its tokens and market data. Throws on a malformed id. */
 export function rwaPath(id: string): string {

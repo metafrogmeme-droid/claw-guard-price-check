@@ -12,8 +12,8 @@ import {
   type JsonAnswer,
 } from '../http.js';
 import { COINGECKO_CREDIT, type Sourced } from '../sourced.js';
-import { parseRwa, parseTokenInfo, parseTokensAnswer } from './parse.js';
-import { rwaPath, tokenInfoPath, tokensPath } from './requests.js';
+import { parseRwa, parseStockList, parseTokenInfo, parseTokensAnswer } from './parse.js';
+import { rwaPath, STOCKS_PATH, tokenInfoPath, tokensPath } from './requests.js';
 import { CoingeckoError, type CoingeckoSource } from './types.js';
 
 export type CoingeckoPlan = 'demo' | 'pro';
@@ -57,6 +57,10 @@ const KEY_ERRORS: ReadonlyMap<unknown, string> = new Map([
 
 /** Cache lifetimes, ms. */
 export const DEFAULT_TTL_MS = { tokens: 30_000, tokenInfo: 600_000, rwa: 60_000 } as const;
+/** Cache lifetime of the stock list, ms: the stocks Coingecko tracks change rarely. */
+export const STOCKS_TTL_MS = 6 * 60 * 60 * 1000;
+
+type CacheKind = keyof typeof DEFAULT_TTL_MS | 'stocks';
 
 export interface CoingeckoClientOptions {
   readonly config: CoingeckoConfig;
@@ -64,7 +68,7 @@ export interface CoingeckoClientOptions {
   readonly fetchFn?: FetchLike;
   /** Clock, ms since the epoch. */
   readonly now?: () => number;
-  readonly ttlMs?: Partial<Record<keyof typeof DEFAULT_TTL_MS, number>>;
+  readonly ttlMs?: Partial<Record<CacheKind, number>>;
   readonly timeoutMs?: number;
 }
 
@@ -72,7 +76,7 @@ export function coingeckoClient(o: CoingeckoClientOptions): CoingeckoSource {
   const { config } = o;
   const fetchFn: FetchLike = o.fetchFn ?? ((url, init) => fetch(url, init));
   const now = o.now ?? Date.now;
-  const ttl = { ...DEFAULT_TTL_MS, ...o.ttlMs };
+  const ttl: Record<CacheKind, number> = { ...DEFAULT_TTL_MS, stocks: STOCKS_TTL_MS, ...o.ttlMs };
   const window = new SlidingWindow(config.callsPerMinute, 60_000);
   const cache = new Map<
     string,
@@ -80,7 +84,7 @@ export function coingeckoClient(o: CoingeckoClientOptions): CoingeckoSource {
   >();
 
   async function get<T>(
-    kind: keyof typeof DEFAULT_TTL_MS,
+    kind: CacheKind,
     pathOf: () => string,
     parse: (body: unknown) => T,
   ): Promise<Sourced<T>> {
@@ -154,5 +158,6 @@ export function coingeckoClient(o: CoingeckoClientOptions): CoingeckoSource {
         (b) => parseTokenInfo(b, network),
       ),
     rwa: (id) => get('rwa', () => rwaPath(id), parseRwa),
+    stocks: () => get('stocks', () => STOCKS_PATH, parseStockList),
   };
 }

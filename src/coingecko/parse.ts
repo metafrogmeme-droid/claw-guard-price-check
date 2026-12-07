@@ -2,11 +2,13 @@
 // error, not an empty answer) and lenient about fields it only passes on (missing ones become undefined).
 import { isKey } from '../chain/solana/base58.js';
 import { record, text } from '../http.js';
+import { ASSET_ID, MAX_ASSET_ID } from './requests.js';
 import {
   CoingeckoError,
   type Flag,
   type Network,
   type RwaAsset,
+  type RwaListItem,
   type RwaToken,
   type TokenInfo,
   type TokenMarket,
@@ -179,4 +181,20 @@ export function parseRwa(body: unknown): RwaAsset {
     marketPriceUsd: decimal(at(body, 'tokenized_market_data', 'current_price')),
     updatedAt: text(at(body, 'tokenized_market_data', 'last_updated')) ?? text(at(body, 'last_updated')),
   };
+}
+
+/**
+ * The stocks of a /rwas/list answer. Items of another asset type, and items without a usable id or symbol, are
+ * left out; an answer that is not a list is refused.
+ */
+export function parseStockList(body: unknown): RwaListItem[] {
+  if (!Array.isArray(body)) throw new CoingeckoError('the asset list answer is not a list');
+  return (body as unknown[]).flatMap((item): RwaListItem[] => {
+    const id = text(at(item, 'id'));
+    const symbol = text(at(item, 'symbol'));
+    if (at(item, 'asset_type') !== 'stock' || id === undefined || symbol === undefined || symbol === '')
+      return [];
+    if (id.length > MAX_ASSET_ID || !ASSET_ID.test(id)) return [];
+    return [{ id, symbol, name: text(at(item, 'name')) ?? '' }];
+  });
 }

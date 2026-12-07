@@ -1,7 +1,8 @@
 # Claw Guard Price Check: plan
 
-Status: M0, plan and scaffold. Written 6 Dec 2026 for the draft PR "M0 plan and scaffold for Claw Guard Price
-Check".
+Status: M1, core with fixtures. Written 6 Dec 2026 for the draft PR "M0 plan and scaffold for Claw Guard Price
+Check" (merged), and brought up to date for the draft PR "M1 core with fixtures". Live Coingecko recordings
+still wait for the API key (Q2).
 
 - Event: Long Tail (Coingecko x Superteam), **AI Agents** track. Build window 1 to 15 Dec 2026.
 - Submission due: Tue 15 Dec 2026, 23:59:59 UTC (Wed 16 Dec, 00:59:59 CET). Results on 22 Dec.
@@ -109,17 +110,23 @@ figure.
 Every input and output goes through an interface, so the pipeline runs the same way against live services,
 recorded fixtures and test fakes.
 
-| Path | Role | State after M0 |
+| Path | Role | State after M1 |
 | --- | --- | --- |
 | `src/check/wording.ts` | the three lines, code joining, blocking-wins rule | done, tested |
-| `src/check/codes.ts` | rule code catalogue (block and hold) | catalogue only; rules in M1 |
+| `src/check/codes.ts` | rule code catalogue (block and hold) | done; every code is raised by a rule |
+| `src/check/pipeline.ts` | the check: request, quote, Coingecko data, rules, line, receipt | done, tested end to end |
+| `src/check/rules.ts` | the rules of section 6 on the gathered data | done; each code has a case that raises it and one that does not |
+| `src/check/policy.ts` | the owner's policy: schema, defaults, file reader, hash | done, tested |
+| `src/check/decimal.ts` | exact decimal arithmetic (bigint ratios) for prices, amounts and limits | done, tested, with property tests |
+| `src/check/stock.ts` | which stock a token symbol may belong to, and the Solana mints Coingecko lists for it | done, tested |
+| `src/check/report.ts`, `format.ts` | findings and figures; third-party text quoted and escaped | done, tested |
 | `src/sourced.ts` | `Sourced<T>`: a value with its provider, endpoint, fetch time, mode and credit | done, tested |
 | `src/fixtures/` | fixture envelope format and checks | done, tested |
-| `src/coingecko/` | `CoingeckoSource` interface, HTTP client (key in header, TTL cache, rate limiter, 429 handling), parsers, fixture source, credit line | done, tested against fixtures |
-| `src/quote/` | `QuoteSource` interface, Jupiter client, parser, fixture source | done, tested against fixtures |
-| `src/receipts/` | canonical JSON, sha256 hash chain, append-only JSONL journal, chain check | done, tested |
+| `src/coingecko/` | `CoingeckoSource` interface, HTTP client (key in header, TTL cache, rate limiter, 429 handling), parsers, fixture source, credit line, stock list | done, tested against fixtures |
+| `src/quote/` | `QuoteSource` interface, Jupiter client, parser, fixture source, the caller's quote | done, tested against fixtures |
+| `src/receipts/` | canonical JSON, sha256 hash chain, append-only JSONL journal (receipts built inside the append queue), chain check | done, tested |
 | `src/chain/solana/` | base58, message codec, RPC, genesis check, signer, Memo message, anchor guard and sender | done, tested with fakes; no live anchor yet |
-| `src/cli/`, `src/mcp/`, `src/web/` | entry points | stubs whose contracts are tested; they never print a check line yet |
+| `src/cli/`, `src/mcp/`, `src/web/` | entry points | stubs whose contracts are tested; they run the check from the MVP |
 
 Main interfaces (simplified; the code is the reference):
 
@@ -131,44 +138,72 @@ interface CoingeckoSource {
   tokens(network: 'solana', addresses: readonly string[]): Promise<Sourced<TokenMarket[]>>;
   tokenInfo(network: 'solana', address: string): Promise<Sourced<TokenInfo>>;
   rwa(id: string): Promise<Sourced<RwaAsset>>;
+  stocks(): Promise<Sourced<RwaListItem[]>>;
 }
 interface Sourced<T> {
   value: T;
-  provenance: { provider; endpoint; fetchedAt; mode: 'live' | 'cache' | 'fixture'; fixture? };
+  provenance: { provider; endpoint; fetchedAt; mode: 'live' | 'cache' | 'fixture' | 'caller'; fixture? };
   credit?: { text: 'Powered by Coingecko API'; url: 'https://www.coingecko.com/en/api' };
 }
+function runCheck(request: CheckRequest, deps: { policy; quotes; coingecko; journal; now? }): Promise<CheckResult>;
+// CheckResult: { line, outcome, codes, findings: { code, reason }[], figures: { name, value, source, credit? }[],
+//                credit?, policyHash, receipt }
 ```
 
 ### Check pipeline (M1)
 
-1. Read the request. Mints must be 32-byte base58 keys, the amount a positive whole number of raw units.
-   Otherwise `REQUEST_MALFORMED`.
+1. Read the request. Mints must be 32-byte base58 keys and differ, the amount a whole number of raw units from
+   1 to 2^64 - 1, the slippage (when given) 0 to 10000 bps. Otherwise `REQUEST_MALFORMED`.
 2. If the owner's pause switch is on: `PAUSED`.
-3. Get the quote: the caller's own quote when given (the quote the agent is about to sign), otherwise a fresh
-   Jupiter quote. No quote: `QUOTE_UNAVAILABLE`. Older than the limit: `QUOTE_STALE`. Mints or amount differ
-   from the request: `QUOTE_MISMATCH`.
-4. One Coingecko call for both mints (`tokens/multi`): price, decimals, liquidity, last trade time, top pools.
-   No price: `PRICE_UNKNOWN`. Last trade older than the limit: `PRICE_STALE`.
-5. Value both sides with Coingecko prices, using the **worst case** the agent would accept
+3. An allowlist, when set: both mints must be on it, or `TOKEN_NOT_ALLOWED`.
+4. Get the quote: the caller's own quote when given (the quote the agent is about to sign, 5.2), otherwise a
+   fresh Jupiter quote. No quote: `QUOTE_UNAVAILABLE`. A quote for other mints, another amount or more
+   slippage than asked: `QUOTE_MISMATCH`. A caller's quote that cannot be read, has no time, or is dated more
+   than 5 s ahead of the gate's clock: `REQUEST_MALFORMED`. Older than the limit: `QUOTE_STALE`.
+   Steps 1 to 4 stop the check at the first of these codes, before any Coingecko call; `QUOTE_STALE` does not
+   stop it, so the answer shows every problem with the quote.
+5. One Coingecko call for both mints (`tokens/multi`, the token bought first): price, decimals, liquidity, last
+   trade time, top pools. If it fails: `DATA_UNAVAILABLE`, and the check stops. A mint Coingecko does not know,
+   no price or a price of 0: `PRICE_UNKNOWN`. Last trade of either token older than the limit: `PRICE_STALE`.
+6. Then, at the same time: token info for the token bought, and the stock list (then the stock's own entry
+   when the symbol of the token bought fits a stock, step 10).
+7. Value both sides with Coingecko prices, using the **worst case** the agent would accept
    (`otherAmountThreshold`, the minimum out after slippage):
    `gap = (amountIn x priceIn - minOut x priceOut) / (amountIn x priceIn)`. Above the hold limit:
    `PRICE_GAP_ABOVE_OK`. Above the block limit: `PRICE_GAP_TOO_WIDE`. The USD values Jupiter puts in its own
    answer are never used: the trade is valued with Coingecko prices only.
-6. Liquidity of the token being bought: `LIQUIDITY_BELOW_OK` or `LIQUIDITY_TOO_THIN`.
-7. Token info for the token being bought (one call): top-10 holder share (`HOLDERS_ABOVE_OK`,
-   `HOLDERS_TOO_CONCENTRATED`), mint and freeze authority (`MINT_AUTHORITY_LIVE`, `FREEZE_AUTHORITY_LIVE`, unless
-   the mint is on the owner's list of mints where a live authority is expected, such as USDC), honeypot flag
-   (`HONEYPOT_FLAGGED`), no answer on the authorities (`SECURITY_UNKNOWN`). A top pool younger than the limit:
-   `NEW_TOKEN`.
-8. Tokenized stocks: when the token's symbol is the symbol of a stock token Coingecko lists, the mint must be
-   one Coingecko lists for it on Solana, or `STOCK_TOKEN_NOT_LISTED`. For a listed one, the quote's price is
-   compared with Coingecko's market price for the stock token: `STOCK_PRICE_GAP_TOO_WIDE`.
-9. Size: the trade's value at Coingecko prices against the owner's caps (`TRADE_SIZE_ABOVE_OK`,
-   `TRADE_SIZE_CAP`), and the day's total from the journal (`DAILY_SIZE_CAP`). An allowlist, when set:
-   `TOKEN_NOT_ALLOWED`.
-10. Any data call that fails, after the cache: `DATA_UNAVAILABLE`.
-11. Outcome: any block code gives `Blocked by your rule: ...`; else any hold code gives
-    `Needs your OK: ...`; else `Allowed: within your limits`. Then the receipt is appended.
+8. Liquidity of the token bought: `LIQUIDITY_BELOW_OK` or `LIQUIDITY_TOO_THIN`. Its age is that of its oldest
+   top pool: younger than the limit, `NEW_TOKEN` (a limit of 0 h turns the rule off).
+9. Token info for the token bought: top-10 holder share (`HOLDERS_ABOVE_OK`, `HOLDERS_TOO_CONCENTRATED`), mint
+   and freeze authority (`MINT_AUTHORITY_LIVE`, `FREEZE_AUTHORITY_LIVE`), honeypot flag (`HONEYPOT_FLAGGED`,
+   raised only on "yes"), and no answer on an authority (`SECURITY_UNKNOWN`). A live authority is expected,
+   and raises nothing, on a mint of the owner's list (USDC and USDT by default) and, when the policy says so (on
+   by default, Q4), on the Solana mint Coingecko lists for a stock token. When the stock data is missing, that
+   is left open: the authorities raise nothing, and `DATA_UNAVAILABLE` blocks.
+10. Tokenized stocks. Coingecko's stock list gives each stock's own symbol ("TSLA"); its tokens carry that
+    symbol and a short issuer suffix ("TSLAx", "TSLAon"). When the symbol of the token bought starts with a
+    stock's symbol and has at most 2 characters more (the longest stock symbol wins), the gate reads that
+    stock's entry. If a token of the stock has exactly this symbol (letter case ignored), the mint must be one
+    Coingecko lists for such a token on Solana, or `STOCK_TOKEN_NOT_LISTED`. For a listed one, the worst-case
+    price paid per token (trade size / least amount out) is compared with Coingecko's market price for the
+    stock's tokens: more than the limit above it, `STOCK_PRICE_GAP_TOO_WIDE`. Paying less is never held.
+11. Size: the trade's value at Coingecko prices (amount sold x price of the token sold) against the owner's caps
+    (`TRADE_SIZE_ABOVE_OK`, `TRADE_SIZE_CAP`), and the day's total (`DAILY_SIZE_CAP`): the trades the gate
+    allowed on the check's UTC day, read from the journal. The cap is decided inside the journal's append
+    queue, so two checks at the same time cannot both use the same room. Checks that were blocked or needed an
+    OK do not count (Q16).
+12. Any data call that fails, after the cache, and any figure a rule needs that is missing:
+    `DATA_UNAVAILABLE`, saying which. A missing figure never lets a rule pass.
+13. Where a measure has a hold and a block limit, only the stronger code is raised. Outcome: any block code
+    gives `Blocked by your rule: ...`; else any hold code gives `Needs your OK: ...`; else
+    `Allowed: within your limits`. Then the receipt is appended; a check whose receipt cannot be written fails
+    instead of answering.
+
+Every figure behind the answer is shown with its source: the request line and fetch time (`live`, `cache`, a
+fixture label, or "from the caller"), or `computed: ...` for a value worked out from Coingecko data. Figures
+from Coingecko data carry the credit. Third-party text (symbols, names) is quoted and escaped, and cut to 64
+characters, so it can never read as one of the three lines. All money arithmetic is exact (`src/check/decimal.ts`):
+prices stay decimal strings until they become bigint ratios, and nothing is rounded before a comparison.
 
 ## 5. Data sources
 
@@ -197,18 +232,21 @@ arrives, the client is tested against Coingecko's own documented examples (5.4).
 | price, decimals, liquidity, last trade and top pools of both mints, in one call | `GET /onchain/networks/solana/tokens/multi/{in},{out}?include=top_pools` | price gap, `PRICE_UNKNOWN`, `PRICE_STALE`, `LIQUIDITY_*`, `NEW_TOKEN`, size in USD | 30 s |
 | holders and security flags of the token being bought | `GET /onchain/networks/solana/tokens/{address}/info` | `HOLDERS_*`, `MINT_AUTHORITY_LIVE`, `FREEZE_AUTHORITY_LIVE`, `HONEYPOT_FLAGGED`, `SECURITY_UNKNOWN` | 10 min |
 | which real-world assets are stocks | `GET /rwas/list?asset_type=stock` | stock check | 6 h |
-| a stock token's Solana mints and market price | `GET /rwas/{id}?tokens=true&tokenized_market_data=true` | `STOCK_TOKEN_NOT_LISTED`, `STOCK_PRICE_GAP_TOO_WIDE` | 6 h for mints, 60 s for price |
+| a stock token's Solana mints and market price | `GET /rwas/{id}?tokens=true&tokenized_market_data=true` | `STOCK_TOKEN_NOT_LISTED`, `STOCK_PRICE_GAP_TOO_WIDE` | 60 s (one answer carries both) |
 | named top holders (paid plans) | `GET /onchain/networks/solana/tokens/{address}/top_holders` | detail for `HOLDERS_*` | 10 min |
 
-Solana's network id is `solana`. Prices and reserves arrive as decimal strings and are kept as strings until
-the rule maths, which uses exact decimal arithmetic on raw units (no floating point for money).
+Solana's network id is `solana`. The onchain endpoints send prices and reserves as decimal strings. They stay
+strings until the rule maths, which uses exact decimal arithmetic on raw units (no floating point for money).
+`/rwas/{id}` sends the stock tokens' market price as a JSON number instead. It is read as the shortest decimal
+that reads back as the same number (`4325.388412841455` in the documented example).
 
 **Rate limits** (checked 6 Dec): Demo 100 calls a minute; the Analyst key 500 calls a minute and 500,000 calls,
 until 31 Dec. Every request counts, 4xx and 5xx included. The client keeps a sliding one-minute window below
 the plan's limit (default 90 for Demo, 450 for paid) and does not send when the window is full. On a 429 it
 reads `retry-after` and does not retry in a loop: the check answers `DATA_UNAVAILABLE`, and a later check can
-try again once the wait is over. A cold check costs 2 calls (3 or 4 for a stock token); a warm one can cost
-none.
+try again once the wait is over. A cold check costs 3 calls (tokens, token info, stock list), and 4 when the
+token bought may be a stock token; the stock list is then kept for 6 hours, and a repeat within the other
+cache times costs none.
 
 **Caching:** in memory, keyed by path and query, with the TTLs above. A cached answer keeps its first fetch
 time and is labelled `cache`. Staleness rules read the data's own timestamps (`last_trade_timestamp`), never
@@ -237,6 +275,13 @@ older `/swap/v1/quote` still answers as a legacy route; `quote-api.jup.ag/v6` is
 every output says "fixture, recorded <date>". A recorded quote is never shown as a live one. In M1 the caller
 can also pass the exact quote the agent is about to sign; that is the most useful mode for an agent, and the
 quote is labelled "from the caller".
+
+**The caller's quote** (built in M1): the `quote` field of a check is Jupiter's `/swap/v2/order` answer as the
+agent got it, plus `quotedAt`, the ISO 8601 UTC time the agent fetched it (`2026-12-06T13:39:02.657Z`). It is
+read exactly like a quote the gate fetched: the same fields, the same checks against the request, and Jupiter's
+USD values ignored. Its age counts from `quotedAt`; a time more than 5 s ahead of the gate's clock is refused
+as `REQUEST_MALFORMED` (clocks drift a little, quotes do not come from the future). Its source reads
+`jupiter quote from the caller for GET /swap/v2/order?..., quoted at <time>`.
 
 ### 5.3 Solana
 
@@ -273,17 +318,30 @@ quote is labelled "from the caller".
 - `live-recording`: the answer a real request got, unchanged in `body`. Used for Jupiter quotes and Solana RPC
   answers.
 - `documented-example`: an example answer from the provider's public API reference. Used for Coingecko until
-  the key arrives. Its figures are the reference's examples, not market data from the recording date, and
-  anything built on them says so. In M1 they are re-recorded live with the key.
+  the key arrives: tokens/multi, token info, `/rwas/{id}` and, since M1, `/rwas/list`. Their figures are the
+  reference's examples, not market data from the recording date, and anything built on them says so. They are
+  re-recorded live once the key arrives (Q2).
 - `scripts/record-fixtures.ts` (`pnpm fixtures:record`) writes them. It sends keys in headers only and never
-  writes a header, a key or a URL with a key into a fixture.
+  writes a header, a key or a URL with a key into a fixture. Names on the command line pick what to record (a
+  provider, or one file such as `coingecko/rwas-list.example.json`), so a new fixture does not re-record the
+  others.
+- The pipeline tests also run in a test world (`test/fixtures/check/world.ts`): the real clients, pipeline and
+  journal over a fake `fetch`, with the live Jupiter recordings and made-up Coingecko answers (round numbers
+  close to what the recorded quotes imply, said so in the file). Those answers are test inputs only, never
+  shown as market data. One test runs the whole check on Coingecko's documented examples.
 - Tests load fixtures through a fake `fetch`. The global `fetch` rejects in tests, so CI needs no key and no
   network.
 
-## 6. Rule catalogue (draft; implemented in M1)
+## 6. Rule catalogue (implemented in M1)
 
 Limits are the owner's and live in a policy file whose hash goes into every receipt. The numbers are
-proposals for the owner to confirm (Q3).
+proposals for the owner to confirm (Q3). `docs/policy.example.json` lists every field with its default. A
+policy file may set any of them; the others keep their defaults. A field the gate does not know is refused, so
+a misspelt limit never falls back to its default unnoticed, and so are a hold limit beyond its block limit and
+a number written with an exponent. Besides the limits below, the policy holds `paused`,
+`expectedAuthorityMints` (default USDC and USDT), `listedStockTokensExpectAuthority` (default on) and
+`allowlist` (default none). The policy hash is sha256 of the canonical JSON of the whole policy, defaults
+included.
 
 | Code | Kind | Data | Proposed default |
 | --- | --- | --- | --- |
@@ -313,7 +371,9 @@ proposals for the owner to confirm (Q3).
 | `TOKEN_NOT_ALLOWED` | block | owner's allowlist | only when a list is set |
 | `DATA_UNAVAILABLE` | block | any source | a call failed |
 
-Every rule gets two tests in M1: one fixture that triggers it and one that does not.
+Every rule has its two tests in `test/check-rules.test.ts`: one case that raises it and, next to it, one that
+does not, on the limit itself where the rule has a number (1 ms past a time limit). The table of cases is typed
+by the code catalogue, so a new code without its two cases does not compile.
 
 ## 7. Receipts and the devnet anchor
 
@@ -322,9 +382,13 @@ Every rule gets two tests in M1: one fixture that triggers it and one that does 
 - **Canonical JSON**: object keys sorted, no whitespace, bigints as decimal strings, `undefined` fields left
   out; `NaN` and infinities are refused.
 - **Journal**: JSON Lines, append only (`runs/receipts.jsonl` by default, which git ignores; set with
-  `PRICE_CHECK_JOURNAL`). Appends are queued, so concurrent checks never fork the chain. The chain check
-  verifies version, sequence, the link to the previous hash and every hash, and names the first receipt that
-  fails.
+  `PRICE_CHECK_JOURNAL`). Appends are queued, so concurrent checks never fork the chain. A check builds its
+  receipt inside the queue, from the receipts before it, which is how the daily cap holds under concurrent
+  checks. The chain check verifies version, sequence, the link to the previous hash and every hash, and names
+  the first receipt that fails.
+- **Check receipt data**: `request` (mints, amount, slippage, whether the caller gave the quote; cut short when
+  malformed), `line`, `outcome`, `codes` (every code raised, block codes first), `findings` (code and reason),
+  `figures` (name, value, source, credit) and `sizeUsd`, the exact trade size the daily cap adds up.
 - **No per-receipt signature in M0.** The devnet anchor attests the chain's head; whether to sign each receipt
   too is Q10.
 - **Anchor memo**: `cgpc1 seq=<n> root=<64 hex>`, ASCII, under 100 bytes. Sent on demand (`anchor` command)
@@ -347,7 +411,8 @@ All three call the same check. Contracts (the M0 stubs already meet the parts ma
 - `check --in <mint> --out <mint> --amount <raw> [--slippage-bps N] [--policy FILE] [--fixtures] [--json]`
   prints the line first, then the figures with sources, the Coingecko credit and the receipt id.
 - Exit codes: 0 Allowed, 10 Needs your OK, 20 Blocked, 2 usage error, 1 unexpected error (an agent must treat
-  1 as "not allowed"). M0: `check` answers exit 69 "not built yet" and prints none of the three lines.
+  1 as "not allowed"). Until the MVP wires the pipeline in, `check` answers exit 69 "not built yet" and prints
+  none of the three lines.
 - `anchor` (MVP) anchors the journal head on devnet; `verify` (MVP) checks the journal chain.
 - `--help` lists the commands (M0).
 
@@ -372,7 +437,7 @@ All three call the same check. Contracts (the M0 stubs already meet the parts ma
 | Milestone | When | Delivers | Done when |
 | --- | --- | --- | --- |
 | **M0** plan and scaffold (this PR) | Mon 7 Dec, 14:00 CET | this plan; tooling and CI; the three lines; receipt hash chain and journal; devnet-only anchor sender tested with fakes; Coingecko and Jupiter clients behind interfaces with fixtures; stub entry points | CI green on the draft PR |
-| **M1** core with fixtures | Wed 9 Dec | policy schema and defaults; every rule in section 6 with its two tests; check pipeline end to end on fixtures; caller-supplied quote; live Coingecko recordings with the key; stock-token mapping | each code has a fixture that triggers it and one that does not |
+| **M1** core with fixtures (draft PR) | Wed 9 Dec | policy schema and defaults; every rule in section 6 with its two tests; check pipeline end to end on fixtures; caller-supplied quote; live Coingecko recordings with the key; stock-token mapping | each code has a fixture that triggers it and one that does not. Done on 6 Dec, except the live Coingecko recordings, which wait for the key (Q2) |
 | **MVP**: CLI, MCP tool, devnet anchor (draft PR) | Fri 11 Dec, 18:00 CET | working `check`, `anchor` and `verify` commands; MCP stdio server; local web page; one real devnet anchor from a throwaway key; README run steps | a judge can run it from the README: fixture mode with no key, live mode with a key |
 | **Final** docs | Sun 13 Dec | final README; two to four screenshots or GIFs; 3-minute video script; draft answers for the submission form | ready for the owner's review |
 
@@ -384,16 +449,19 @@ submitting are the owner's steps, not part of any of these PRs.
 1. **Rule documents.** `FEASIBILITY.md` section 3, `lt-agents.md` and `lt-trading.md` were not in the
    workspace. Please check this plan against them, or add them to the workspace.
 2. **Coingecko key.** Claim the complimentary Analyst key through the access form; the form closes on Sat
-   12 Dec, 23:59 UTC. M1 (Wed 9 Dec) needs it for live recordings, so it is best claimed by Tue 8 Dec. It is a
-   paid-plan key, so `COINGECKO_API_PLAN` is set to `pro`.
+   12 Dec, 23:59 UTC. M1's rules are built and tested without it, but the live Coingecko recordings, and the
+   MVP's live mode, need it, so it is best claimed by Tue 8 Dec. It is a paid-plan key, so
+   `COINGECKO_API_PLAN` is set to `pro`. It is read from the `COINGECKO_API_KEY` env var only and never
+   committed.
 3. **Policy defaults.** Confirm or change the proposed numbers in section 6.
 4. **Expected live authorities.** Stablecoins and tokenized stocks keep a mint and freeze authority by design.
-   Default list: USDC, USDT and the Solana mints Coingecko lists for stock tokens?
+   Built as proposed: USDC and USDT on the list, and the Solana mints Coingecko lists for stock tokens through
+   `listedStockTokensExpectAuthority` (on). Agreed?
 5. **Stock reference price.** `tokenized_market_data.current_price` is the market price of the stock tokens,
    not the exchange price of the stock. Is that the reference we want? How should weekends and closed markets
    count?
-6. **Which quote to check.** Plan: the caller's quote when given (the one the agent will sign), else a fresh
-   Jupiter quote. Agreed?
+6. **Which quote to check.** Built as planned: the caller's quote when given (the one the agent will sign),
+   else a fresh Jupiter quote. Agreed?
 7. **Third-party names.** Token names and symbols come from outside and can contain any word. The gate shows
    them as quoted data next to the mint, and the three lines contain only codes. Fixtures are covered by
    copy-lint, so fixture tokens are picked to pass it. Agreed?
@@ -406,11 +474,22 @@ submitting are the owner's steps, not part of any of these PRs.
 12. **Submission details.** One-line pitch and the team's X handles for the form.
 13. **Holder detail.** `top_holders` (named wallets) is a paid-plan endpoint. Check what the Analyst key
     includes once it arrives.
+14. **Stock token symbols.** `/rwas/list` gives stock symbols, not token symbols, so a token is matched by its
+    symbol: the stock's symbol plus at most 2 characters, then exactly a token symbol in the stock's entry. So
+    a token named exactly like the stock ("TSLA") is a stock token only if the stock's entry lists a token
+    with that very symbol, on any chain; on a mint the entry does not give for Solana, it is then
+    `STOCK_TOKEN_NOT_LISTED`. If the entry lists none, the token gets neither the stock rules nor the
+    expected-authority pass. Is that the line we want?
+15. **No holder data.** When Coingecko gives no top-10 holder share, the check answers `DATA_UNAVAILABLE`
+    (block), as for any missing figure. Some young tokens may have none yet. Block, or hold for an OK?
+16. **What the daily cap counts.** The trades the gate allowed that day, whether or not the agent signed them;
+    checks that needed an OK are not counted, since the gate does not know if the owner gave it. Count those
+    once the owner's OK is recorded (MVP)?
 
 ## 11. Risks
 
-- **Key arrives late:** M1 rules would run on documented examples only, and the demo needs live data. Claim
-  the key early (Q2).
+- **Key arrives late:** M1's rules are tested on a test world and on Coingecko's documented examples, but the
+  demo needs live data. Claim the key early (Q2).
 - **Jupiter keyless limit** (30 a minute): enough for a demo; `JUPITER_API_KEY` raises it.
 - **Long-tail tokens trade rarely:** a price can be old. `PRICE_STALE` blocks instead of trusting it.
 - **A crowded idea:** "price check for agent trades" is one of the track's own example ideas. What sets this

@@ -3,7 +3,8 @@
 import type { FixtureOrigin } from './fixtures/envelope.js';
 
 export type Provider = 'coingecko' | 'jupiter';
-export type Mode = 'live' | 'cache' | 'fixture';
+/** live: fetched for this check; cache: an earlier fetch; fixture: a recording; caller: passed in by the caller. */
+export type Mode = 'live' | 'cache' | 'fixture' | 'caller';
 
 export interface Credit {
   readonly text: string;
@@ -20,7 +21,10 @@ export interface Provenance {
   readonly provider: Provider;
   /** Path and query of the request, without the root URL and without any key. */
   readonly endpoint: string;
-  /** ISO time of the fetch. For a cached answer the first fetch, for a fixture the recording. */
+  /**
+   * ISO time of the fetch. For a cached answer the first fetch, for a fixture the recording, for a caller's
+   * quote the time the caller says it fetched it.
+   */
   readonly fetchedAt: string;
   readonly mode: Mode;
   /** Set for mode "fixture": what the fixture says about itself. */
@@ -45,9 +49,12 @@ export function creditLine(credit: Credit): string {
 
 /**
  * One line naming the source of a value, for the CLI, the MCP text and the receipts:
- * "coingecko GET /onchain/... at 2026-12-06T13:39:06.061Z (live)", or with the fixture label for a fixture.
+ * "coingecko GET /onchain/... at 2026-12-06T13:39:06.061Z (live)", with the fixture label for a fixture, and
+ * "jupiter quote from the caller for GET /swap/v2/order?..., quoted at <time>" for a caller's quote.
  */
 export function sourceLine(p: Provenance): string {
+  if (p.mode === 'caller')
+    return `${p.provider} quote from the caller for GET ${p.endpoint}, quoted at ${p.fetchedAt}`;
   const request = `${p.provider} GET ${p.endpoint}`;
   if (p.mode === 'fixture') return `${request} (${p.fixture?.label ?? 'fixture'})`;
   return `${request} at ${p.fetchedAt} (${p.mode})`;
