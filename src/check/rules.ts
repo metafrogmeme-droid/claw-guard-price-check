@@ -1,7 +1,8 @@
 // The rules of docs/PLAN.md section 6, on data the pipeline has gathered. Nothing here fetches anything: each
 // function reads what it is given, adds figures to the report and raises the rules the data calls for. Every
 // comparison is exact (src/check/decimal.ts), and a figure a rule needs that is missing raises
-// DATA_UNAVAILABLE: a check never passes a rule it could not apply.
+// DATA_UNAVAILABLE: a check never passes a rule it could not apply. The one exception is the top-10 holder
+// share: without it the owner decides (HOLDER_DATA_UNAVAILABLE, a hold, Q15).
 import type { RwaAsset, RwaListItem, TokenInfo, TokenMarket } from '../coingecko/types.js';
 import type { QuoteRequest, SwapQuote } from '../quote/types.js';
 import type { Receipt } from '../receipts/receipt.js';
@@ -146,7 +147,7 @@ function security(
   const i = info.value;
   const top10 = dec(i.holders.top10Pct);
   if (top10 === undefined)
-    report.raise('DATA_UNAVAILABLE', `Coingecko gives no top-10 holder share for ${token}`);
+    report.raise('HOLDER_DATA_UNAVAILABLE', `Coingecko gives no top-10 holder share for ${token}`);
   else {
     report.sourced('top-10 holder share of the token bought', percent(top10), info);
     const share = `the top 10 holders of ${token} hold ${percent(top10)} of it`;
