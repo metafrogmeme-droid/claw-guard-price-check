@@ -358,6 +358,7 @@ included.
 | `LIQUIDITY_TOO_THIN` | block | `total_reserve_in_usd` | below $10,000 |
 | `HOLDERS_ABOVE_OK` | hold | token info `holders.distribution_percentage.top_10` | above 50 % |
 | `HOLDERS_TOO_CONCENTRATED` | block | same | above 80 % |
+| `HOLDER_DATA_UNAVAILABLE` | hold | same | no top-10 holder share in the answer (Q15) |
 | `MINT_AUTHORITY_LIVE` | block | token info `mint_authority` | live, unless the mint is on the owner's list |
 | `FREEZE_AUTHORITY_LIVE` | block | token info `freeze_authority` | live, unless the mint is on the owner's list |
 | `HONEYPOT_FLAGGED` | block | token info `is_honeypot` | flagged |
@@ -369,7 +370,7 @@ included.
 | `TRADE_SIZE_CAP` | block | same | above $1,000 |
 | `DAILY_SIZE_CAP` | block | journal, today (UTC) | above $5,000 |
 | `TOKEN_NOT_ALLOWED` | block | owner's allowlist | only when a list is set |
-| `DATA_UNAVAILABLE` | block | any source | a call failed |
+| `DATA_UNAVAILABLE` | block | any source | a call failed, or a figure a rule needs is missing (but a missing top-10 holder share is `HOLDER_DATA_UNAVAILABLE`) |
 
 Every rule has its two tests in `test/check-rules.test.ts`: one case that raises it and, next to it, one that
 does not, on the limit itself where the rule has a number (1 ms past a time limit). The table of cases is typed

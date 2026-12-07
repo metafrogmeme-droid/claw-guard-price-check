@@ -134,6 +134,11 @@ const CASES: Readonly<Record<RuleCode, { readonly raises: Case; readonly passes:
     raises: { edit: (w) => (token(w, TSLAX).info.top10 = '80.0001') },
     passes: { edit: (w) => (token(w, TSLAX).info.top10 = '80') },
   },
+  HOLDER_DATA_UNAVAILABLE: {
+    // the token info answer gives no top-10 holder share (Q15: the owner's OK, not a block); 0 % is a figure
+    raises: { edit: (w) => (token(w, TSLAX).info.top10 = null) },
+    passes: { edit: (w) => (token(w, TSLAX).info.top10 = '0') },
+  },
   MINT_AUTHORITY_LIVE: {
     // TSLAx keeps a live mint authority; the owner no longer expects one on listed stock tokens
     raises: {
