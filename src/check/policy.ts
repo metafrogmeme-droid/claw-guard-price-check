@@ -1,7 +1,7 @@
-// The owner's limits. A policy file is JSON and may set any of the fields below; the others keep the proposed
-// defaults of docs/PLAN.md section 6 (open question Q3). A field the file does not know is refused, so a
-// misspelt limit never falls back to its default unnoticed. Every receipt carries the hash of the whole
-// policy the check ran under, defaults included.
+// The owner's limits. A policy file is JSON and may set any of the fields below; the others keep the
+// confirmed defaults of docs/PLAN.md section 6 (Q3, decided 7 Dec). A field the file does not know is
+// refused, so a misspelt limit never falls back to its default unnoticed. Every receipt carries the hash of
+// the whole policy the check ran under, defaults included.
 import { readFile } from 'node:fs/promises';
 
 import { isKey } from '../chain/solana/base58.js';

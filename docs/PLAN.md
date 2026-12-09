@@ -1,8 +1,9 @@
 # Claw Guard Price Check: plan
 
-Status: M1, core with fixtures. Written 6 Dec 2026 for the draft PR "M0 plan and scaffold for Claw Guard Price
-Check" (merged), and brought up to date for the draft PR "M1 core with fixtures". Live Coingecko recordings
-still wait for the API key (Q2).
+Status: M1, core with fixtures, with the owner's decisions of 7 Dec. Written 6 Dec 2026 for the draft PR "M0
+plan and scaffold for Claw Guard Price Check" (merged), brought up to date for "M1 core with fixtures"
+(merged) and for the owner's answers to the open questions (section 10). Live Coingecko recordings still wait
+for the API key (Q2).
 
 - Event: Long Tail (Coingecko x Superteam), **AI Agents** track. Build window 1 to 15 Dec 2026.
 - Submission due: Tue 15 Dec 2026, 23:59:59 UTC (Wed 16 Dec, 00:59:59 CET). Results on 22 Dec.
@@ -15,7 +16,8 @@ still wait for the API key (Q2).
 The brief for this PR names three rule documents: `FEASIBILITY.md` section 3, `lt-agents.md` and
 `lt-trading.md` (context only). They were **not in the workspace** when this plan was written, so the plan
 follows the brief given for this PR and the official track listing on Superteam Earn (read on 6 Dec 2026).
-Checking the plan against those three files is open question Q1.
+They are still not in the repository. The owner decided on 7 Dec to work from the rules in this repository's
+docs, and to note the missing documents in each PR (Q1).
 
 Facts about outside services below were checked on 6 Dec 2026 against the live APIs or their current docs,
 and are marked "checked 6 Dec". They can change; the fixtures record what was seen.
@@ -174,12 +176,14 @@ function runCheck(request: CheckRequest, deps: { policy; quotes; coingecko; jour
    answer are never used: the trade is valued with Coingecko prices only.
 8. Liquidity of the token bought: `LIQUIDITY_BELOW_OK` or `LIQUIDITY_TOO_THIN`. Its age is that of its oldest
    top pool: younger than the limit, `NEW_TOKEN` (a limit of 0 h turns the rule off).
-9. Token info for the token bought: top-10 holder share (`HOLDERS_ABOVE_OK`, `HOLDERS_TOO_CONCENTRATED`), mint
-   and freeze authority (`MINT_AUTHORITY_LIVE`, `FREEZE_AUTHORITY_LIVE`), honeypot flag (`HONEYPOT_FLAGGED`,
-   raised only on "yes"), and no answer on an authority (`SECURITY_UNKNOWN`). A live authority is expected,
-   and raises nothing, on a mint of the owner's list (USDC and USDT by default) and, when the policy says so (on
-   by default, Q4), on the Solana mint Coingecko lists for a stock token. When the stock data is missing, that
-   is left open: the authorities raise nothing, and `DATA_UNAVAILABLE` blocks.
+9. Token info for the token bought: top-10 holder share (`HOLDERS_ABOVE_OK`, `HOLDERS_TOO_CONCENTRATED`, or
+   `HOLDER_DATA_UNAVAILABLE` when the answer gives none, Q15), mint and freeze authority
+   (`MINT_AUTHORITY_LIVE`, `FREEZE_AUTHORITY_LIVE`), honeypot flag (`HONEYPOT_FLAGGED`, raised only on "yes"),
+   and no answer on an authority (`SECURITY_UNKNOWN`). A live authority is expected, and raises nothing, only
+   on a mint of the owner's list (USDC and USDT by default, by mint address) and, when the policy says so (on
+   by default, Q4), on a Solana mint Coingecko lists for a stock token. A token that only has the symbol of
+   one of these gets no pass. When the stock data is missing, that is left open: the authorities raise
+   nothing, and `DATA_UNAVAILABLE` blocks. When the token info call fails, `DATA_UNAVAILABLE` blocks too.
 10. Tokenized stocks. Coingecko's stock list gives each stock's own symbol ("TSLA"); its tokens carry that
     symbol and a short issuer suffix ("TSLAx", "TSLAon"). When the symbol of the token bought starts with a
     stock's symbol and has at most 2 characters more (the longest stock symbol wins), the gate reads that
@@ -193,7 +197,8 @@ function runCheck(request: CheckRequest, deps: { policy; quotes; coingecko; jour
     queue, so two checks at the same time cannot both use the same room. Checks that were blocked or needed an
     OK do not count (Q16).
 12. Any data call that fails, after the cache, and any figure a rule needs that is missing:
-    `DATA_UNAVAILABLE`, saying which. A missing figure never lets a rule pass.
+    `DATA_UNAVAILABLE`, saying which. A missing figure never lets a rule pass. The one missing figure that
+    holds instead of blocking is the top-10 holder share (`HOLDER_DATA_UNAVAILABLE`, step 9).
 13. Where a measure has a hold and a block limit, only the stronger code is raised. Outcome: any block code
     gives `Blocked by your rule: ...`; else any hold code gives `Needs your OK: ...`; else
     `Allowed: within your limits`. Then the receipt is appended; a check whose receipt cannot be written fails
@@ -230,7 +235,7 @@ arrives, the client is tested against Coingecko's own documented examples (5.4).
 | Need | Endpoint | Feeds | Cache |
 | --- | --- | --- | --- |
 | price, decimals, liquidity, last trade and top pools of both mints, in one call | `GET /onchain/networks/solana/tokens/multi/{in},{out}?include=top_pools` | price gap, `PRICE_UNKNOWN`, `PRICE_STALE`, `LIQUIDITY_*`, `NEW_TOKEN`, size in USD | 30 s |
-| holders and security flags of the token being bought | `GET /onchain/networks/solana/tokens/{address}/info` | `HOLDERS_*`, `MINT_AUTHORITY_LIVE`, `FREEZE_AUTHORITY_LIVE`, `HONEYPOT_FLAGGED`, `SECURITY_UNKNOWN` | 10 min |
+| holders and security flags of the token being bought | `GET /onchain/networks/solana/tokens/{address}/info` | `HOLDERS_*`, `HOLDER_DATA_UNAVAILABLE`, `MINT_AUTHORITY_LIVE`, `FREEZE_AUTHORITY_LIVE`, `HONEYPOT_FLAGGED`, `SECURITY_UNKNOWN` | 10 min |
 | which real-world assets are stocks | `GET /rwas/list?asset_type=stock` | stock check | 6 h |
 | a stock token's Solana mints and market price | `GET /rwas/{id}?tokens=true&tokenized_market_data=true` | `STOCK_TOKEN_NOT_LISTED`, `STOCK_PRICE_GAP_TOO_WIDE` | 60 s (one answer carries both) |
 | named top holders (paid plans) | `GET /onchain/networks/solana/tokens/{address}/top_holders` | detail for `HOLDERS_*` | 10 min |
@@ -334,16 +339,16 @@ as `REQUEST_MALFORMED` (clocks drift a little, quotes do not come from the futur
 
 ## 6. Rule catalogue (implemented in M1)
 
-Limits are the owner's and live in a policy file whose hash goes into every receipt. The numbers are
-proposals for the owner to confirm (Q3). `docs/policy.example.json` lists every field with its default. A
+Limits are the owner's and live in a policy file whose hash goes into every receipt. The owner confirmed these
+conservative defaults on 7 Dec (Q3). `docs/policy.example.json` lists every field with its default. A
 policy file may set any of them; the others keep their defaults. A field the gate does not know is refused, so
 a misspelt limit never falls back to its default unnoticed, and so are a hold limit beyond its block limit and
 a number written with an exponent. Besides the limits below, the policy holds `paused`,
-`expectedAuthorityMints` (default USDC and USDT), `listedStockTokensExpectAuthority` (default on) and
-`allowlist` (default none). The policy hash is sha256 of the canonical JSON of the whole policy, defaults
-included.
+`expectedAuthorityMints` (default USDC and USDT, by mint address), `listedStockTokensExpectAuthority`
+(default on) and `allowlist` (default none). The policy hash is sha256 of the canonical JSON of the whole
+policy, defaults included.
 
-| Code | Kind | Data | Proposed default |
+| Code | Kind | Data | Default |
 | --- | --- | --- | --- |
 | `REQUEST_MALFORMED` | block | request | mints are 32-byte keys, amount > 0 |
 | `PAUSED` | block | owner's pause switch | off |
@@ -358,8 +363,9 @@ included.
 | `LIQUIDITY_TOO_THIN` | block | `total_reserve_in_usd` | below $10,000 |
 | `HOLDERS_ABOVE_OK` | hold | token info `holders.distribution_percentage.top_10` | above 50 % |
 | `HOLDERS_TOO_CONCENTRATED` | block | same | above 80 % |
-| `MINT_AUTHORITY_LIVE` | block | token info `mint_authority` | live, unless the mint is on the owner's list |
-| `FREEZE_AUTHORITY_LIVE` | block | token info `freeze_authority` | live, unless the mint is on the owner's list |
+| `HOLDER_DATA_UNAVAILABLE` | hold | same | no top-10 holder share in the answer (Q15) |
+| `MINT_AUTHORITY_LIVE` | block | token info `mint_authority` | live, unless the mint is on the owner's list or a listed stock-token mint (Q4) |
+| `FREEZE_AUTHORITY_LIVE` | block | token info `freeze_authority` | live, unless the mint is on the owner's list or a listed stock-token mint (Q4) |
 | `HONEYPOT_FLAGGED` | block | token info `is_honeypot` | flagged |
 | `SECURITY_UNKNOWN` | hold | token info | no answer on mint or freeze authority |
 | `NEW_TOKEN` | hold | top pool `pool_created_at` | younger than 24 h |
@@ -369,7 +375,7 @@ included.
 | `TRADE_SIZE_CAP` | block | same | above $1,000 |
 | `DAILY_SIZE_CAP` | block | journal, today (UTC) | above $5,000 |
 | `TOKEN_NOT_ALLOWED` | block | owner's allowlist | only when a list is set |
-| `DATA_UNAVAILABLE` | block | any source | a call failed |
+| `DATA_UNAVAILABLE` | block | any source | a call failed, or a figure a rule needs is missing (but a missing top-10 holder share is `HOLDER_DATA_UNAVAILABLE`) |
 
 Every rule has its two tests in `test/check-rules.test.ts`: one case that raises it and, next to it, one that
 does not, on the limit itself where the rule has a number (1 ms past a time limit). The table of cases is typed
@@ -446,22 +452,27 @@ submitting are the owner's steps, not part of any of these PRs.
 
 ## 10. Open questions
 
+The owner answered Q1 to Q4, Q6 and Q14 to Q16 on 7 Dec; each is marked **Decided 7 Dec**. The others are
+still open.
+
 1. **Rule documents.** `FEASIBILITY.md` section 3, `lt-agents.md` and `lt-trading.md` were not in the
-   workspace. Please check this plan against them, or add them to the workspace.
-2. **Coingecko key.** Claim the complimentary Analyst key through the access form; the form closes on Sat
-   12 Dec, 23:59 UTC. M1's rules are built and tested without it, but the live Coingecko recordings, and the
-   MVP's live mode, need it, so it is best claimed by Tue 8 Dec. It is a paid-plan key, so
-   `COINGECKO_API_PLAN` is set to `pro`. It is read from the `COINGECKO_API_KEY` env var only and never
-   committed.
-3. **Policy defaults.** Confirm or change the proposed numbers in section 6.
+   workspace. **Decided 7 Dec:** work from the rules in this repository's docs, and note in each PR that the
+   documents are still missing.
+2. **Coingecko key.** **Decided 7 Dec:** the key comes from the team. It is read from the
+   `COINGECKO_API_KEY` env var only and never committed, and tests run with stubs: a test setup file puts a
+   stub in place of any key the shell holds (`test-setup/stub-keys.ts`). The live Coingecko recordings and the
+   MVP's live mode wait for the key; the access form closes on Sat 12 Dec, 23:59 UTC. It is a paid-plan key,
+   so `COINGECKO_API_PLAN` is set to `pro`.
+3. **Policy defaults.** **Decided 7 Dec:** the conservative defaults proposed in section 6 are the defaults.
 4. **Expected live authorities.** Stablecoins and tokenized stocks keep a mint and freeze authority by design.
-   Built as proposed: USDC and USDT on the list, and the Solana mints Coingecko lists for stock tokens through
-   `listedStockTokensExpectAuthority` (on). Agreed?
+   **Decided 7 Dec:** a live authority passes only for USDC and USDT, by mint address
+   (`expectedAuthorityMints`), and for the Solana mints Coingecko lists for a stock token
+   (`listedStockTokensExpectAuthority`, on). A token that only carries one of their symbols gets no pass.
 5. **Stock reference price.** `tokenized_market_data.current_price` is the market price of the stock tokens,
    not the exchange price of the stock. Is that the reference we want? How should weekends and closed markets
    count?
-6. **Which quote to check.** Built as planned: the caller's quote when given (the one the agent will sign),
-   else a fresh Jupiter quote. Agreed?
+6. **Which quote to check.** **Decided 7 Dec:** the caller's quote when given (the one the agent will sign),
+   else a fresh Jupiter quote.
 7. **Third-party names.** Token names and symbols come from outside and can contain any word. The gate shows
    them as quoted data next to the mint, and the three lines contain only codes. Fixtures are covered by
    copy-lint, so fixture tokens are picked to pass it. Agreed?
@@ -474,22 +485,24 @@ submitting are the owner's steps, not part of any of these PRs.
 12. **Submission details.** One-line pitch and the team's X handles for the form.
 13. **Holder detail.** `top_holders` (named wallets) is a paid-plan endpoint. Check what the Analyst key
     includes once it arrives.
-14. **Stock token symbols.** `/rwas/list` gives stock symbols, not token symbols, so a token is matched by its
-    symbol: the stock's symbol plus at most 2 characters, then exactly a token symbol in the stock's entry. So
-    a token named exactly like the stock ("TSLA") is a stock token only if the stock's entry lists a token
-    with that very symbol, on any chain; on a mint the entry does not give for Solana, it is then
-    `STOCK_TOKEN_NOT_LISTED`. If the entry lists none, the token gets neither the stock rules nor the
-    expected-authority pass. Is that the line we want?
-15. **No holder data.** When Coingecko gives no top-10 holder share, the check answers `DATA_UNAVAILABLE`
-    (block), as for any missing figure. Some young tokens may have none yet. Block, or hold for an OK?
-16. **What the daily cap counts.** The trades the gate allowed that day, whether or not the agent signed them;
-    checks that needed an OK are not counted, since the gate does not know if the owner gave it. Count those
-    once the owner's OK is recorded (MVP)?
+14. **Stock token symbols.** **Decided 7 Dec**, as proposed. `/rwas/list` gives stock symbols, not token
+    symbols, so a token is matched by its symbol: the stock's symbol plus at most 2 characters, then exactly a
+    token symbol in the stock's entry. So a token named exactly like the stock ("TSLA") is a stock token only
+    if the stock's entry lists a token with that very symbol, on any chain; on a mint the entry does not give
+    for Solana, it is then `STOCK_TOKEN_NOT_LISTED`. If the entry lists none, the token gets neither the stock
+    rules nor the expected-authority pass.
+15. **No holder data.** **Decided 7 Dec:** a missing top-10 holder share needs the owner's OK
+    (`Needs your OK: HOLDER_DATA_UNAVAILABLE`), not a block; some young tokens may have none yet. When the
+    token info call fails as a whole, `DATA_UNAVAILABLE` still blocks, since the mint and freeze authorities
+    and the honeypot flag are unknown then too.
+16. **What the daily cap counts.** **Decided 7 Dec**, as proposed: the trades the gate allowed that day,
+    whether or not the agent signed them. Checks that needed an OK are not counted, since the gate does not
+    know if the owner gave it.
 
 ## 11. Risks
 
 - **Key arrives late:** M1's rules are tested on a test world and on Coingecko's documented examples, but the
-  demo needs live data. Claim the key early (Q2).
+  demo needs live data. The key comes from the team (Q2); the access form closes on Sat 12 Dec, 23:59 UTC.
 - **Jupiter keyless limit** (30 a minute): enough for a demo; `JUPITER_API_KEY` raises it.
 - **Long-tail tokens trade rarely:** a price can be old. `PRICE_STALE` blocks instead of trusting it.
 - **A crowded idea:** "price check for agent trades" is one of the track's own example ideas. What sets this

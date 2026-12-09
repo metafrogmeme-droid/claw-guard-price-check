@@ -5,7 +5,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { runCheck, type CheckResult, type Figure } from '../src/check/pipeline.js';
+import { runCheck, type CheckRequest, type CheckResult, type Figure } from '../src/check/pipeline.js';
 import { DEFAULT_POLICY, parsePolicy, policyHash } from '../src/check/policy.js';
 import { ALLOWED_LINE } from '../src/check/wording.js';
 import { fixtureCoingeckoSource } from '../src/coingecko/fixture-source.js';
@@ -17,6 +17,7 @@ import { readJournal } from '../src/receipts/journal.js';
 import { verifyChain, ZERO_HASH } from '../src/receipts/receipt.js';
 import { COINGECKO_CREDIT } from '../src/sourced.js';
 import {
+  address,
   asset,
   changeQuote,
   check,
@@ -185,6 +186,24 @@ describe('stock tokens', () => {
     const r = await check(world((w) => (token(w, TSLAX).symbol = 'TSLAz')));
     expect(r.codes).toEqual(['MINT_AUTHORITY_LIVE', 'FREEZE_AUTHORITY_LIVE']);
     expect(r.figures.find((f) => f.name === 'stock token')).toBeUndefined();
+  });
+});
+
+describe('live mint and freeze authorities (Q4)', () => {
+  it('pass by mint address only: a token that calls itself USDC on another mint gets no pass', async () => {
+    const fake = address('a look-alike USDC mint');
+    const request: CheckRequest = { ...SOL_USDC, outputMint: fake };
+    const r = await check(
+      world((w) => {
+        w.tokens[fake] = { ...token(w, USDC) };
+        w.quotes[orderPath(request)] = { ...RECORDED.solUsdc, outputMint: fake };
+      }),
+      request,
+    );
+    expect(r.line).toBe('Blocked by your rule: MINT_AUTHORITY_LIVE, FREEZE_AUTHORITY_LIVE');
+    expect(figure(r, 'token bought').value).toBe(`${fake} "USDC"`);
+    expect(figure(r, 'mint authority of the token bought').value).toBe('yes');
+    expect(figure(r, 'freeze authority of the token bought').value).toBe('yes');
   });
 });
 
@@ -401,7 +420,6 @@ describe('data that is missing, stale or unreadable never gives Allowed', () => 
   it('a figure a rule needs is missing: DATA_UNAVAILABLE, naming it', async () => {
     const cases: [string, (w: World) => void][] = [
       ['liquidity', (w) => (token(w, TSLAX).reserveUsd = null)],
-      ['holder', (w) => (token(w, TSLAX).info.top10 = null)],
       ['pool', (w) => (token(w, TSLAX).pools = [])],
       [
         'pool',
@@ -423,6 +441,23 @@ describe('data that is missing, stale or unreadable never gives Allowed', () => 
       expect(r.codes, what).toEqual(['DATA_UNAVAILABLE']);
       expect(r.findings[0]?.reason, what).toMatch(new RegExp(what));
     }
+  });
+
+  it('no top-10 holder share: Needs your OK, HOLDER_DATA_UNAVAILABLE, and no made-up share (Q15)', async () => {
+    const r = await check(world((w) => (token(w, TSLAX).info.top10 = null)));
+    expect(r.line).toBe('Needs your OK: HOLDER_DATA_UNAVAILABLE');
+    expect(r.codes).toEqual(['HOLDER_DATA_UNAVAILABLE']);
+    expect(r.findings[0]?.reason).toMatch(
+      new RegExp(`no top-10 holder share for the token bought \\(${TSLAX}\\)`),
+    );
+    expect(r.figures.find((f) => f.name === 'top-10 holder share of the token bought')).toBeUndefined();
+    expect(r.receipt.data['outcome']).toBe('needs_ok');
+  });
+
+  it('the token info call down: DATA_UNAVAILABLE still blocks, as the authorities are unknown too', async () => {
+    const r = await check(world((w) => (w.fail[tokenInfoPath('solana', TSLAX)] = { status: 500 })));
+    expect(r.line).toBe('Blocked by your rule: DATA_UNAVAILABLE');
+    expect(r.codes).toEqual(['DATA_UNAVAILABLE']);
   });
 
   it('with NEW_TOKEN turned off (0 h), no pool data is needed', async () => {

@@ -4,8 +4,8 @@ export default defineConfig({
   test: {
     include: ['test/**/*.test.ts', 'scripts/**/*.test.mjs'],
     // CI rule: no key and no live network. The global fetch always rejects; every client takes its fetch as
-    // an argument and tests hand it recorded fixtures.
-    setupFiles: ['./test-setup/no-network.ts'],
+    // an argument and tests hand it recorded fixtures. Any key the shell holds is replaced by a stub.
+    setupFiles: ['./test-setup/no-network.ts', './test-setup/stub-keys.ts'],
     restoreMocks: true,
     coverage: {
       provider: 'v8',
