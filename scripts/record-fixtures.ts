@@ -8,15 +8,38 @@
 //   "documented-example". Their figures are the reference's examples, not market data. M1 records live
 //   answers with a key instead.
 //
+// - Demo (`pnpm fixtures:record demo`): every answer the demo scenarios (src/fixtures/scenarios.ts) need, live
+//   and keyless, recorded together into fixtures/demo: Coingecko's public API (stocks, coin entries), the same
+//   onchain data from GeckoTerminal's public API, Pyth Hermes (stock reference) and Jupiter. For each scenario
+//   the quote is recorded last, so a fixture check, whose clock is set just after the quote, sees every other
+//   answer as already there. A long list answer that carries words the copy-lint refuses is kept as a live
+//   excerpt: those entries are left out, and the note says so.
+//
 // Every request here is a read. Nothing is signed and nothing is sent to a chain.
 //
 // Names on the command line pick what to record, so one new fixture does not re-record the others: a provider
-// (`pnpm fixtures:record coingecko`) or a file (`pnpm fixtures:record coingecko/rwas-list.example.json`).
-// Without a name, everything is recorded.
+// (`pnpm fixtures:record coingecko`), a file (`pnpm fixtures:record coingecko/rwas-list.example.json`) or the
+// demo set (`pnpm fixtures:record demo`). Without a name, everything is recorded.
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
+import { stockFor, tokensWithSymbol } from '../src/check/stock.js';
+import { parseCoin, parseRwa, parseStockList, parseTokensMulti } from '../src/coingecko/parse.js';
+import {
+  coinPath,
+  GECKOTERMINAL_ROOT,
+  geckoterminalPath,
+  rwaPath,
+  STOCKS_PATH,
+  tokenInfoPath,
+  tokensPath,
+} from '../src/coingecko/requests.js';
+import type { RwaListItem } from '../src/coingecko/types.js';
 import type { Fixture, FixtureMeta } from '../src/fixtures/envelope.js';
+import { DEMO_SLIPPAGE_BPS, SCENARIOS } from '../src/fixtures/scenarios.js';
+import { JUPITER_ROOT, orderPath } from '../src/quote/jupiter.js';
+import { HERMES_ROOT, pythFeedsPath, pythLatestPath } from '../src/reference/requests.js';
+import { knownToken, rawAmount } from '../src/tokens.js';
 
 const ROOT = join(import.meta.dirname, '..', 'fixtures');
 
@@ -206,6 +229,169 @@ async function coingeckoExamples(): Promise<void> {
   }
 }
 
-await jupiter();
-await solana();
-await coingeckoExamples();
+const COINGECKO_PUBLIC = 'https://api.coingecko.com/api/v3';
+/** The copy-lint's words, built from pieces as scripts/copy-lint.mjs builds them. */
+const REFUSED = new RegExp([['sa', 'fe'].join(''), ['sc', 'am'].join('')].join('|'), 'i');
+
+/** One keyless GET, after a pause that keeps under the provider's limit. Throws on anything but HTTP 200. */
+async function getLive(root: string, path: string, pauseMs: number): Promise<unknown> {
+  await sleep(pauseMs);
+  const res = await fetch(`${root}${path}`, { headers: { accept: 'application/json' } });
+  if (!res.ok) throw new Error(`${root} answered HTTP ${String(res.status)} for GET ${path}`);
+  return res.json();
+}
+
+async function saveDemo(
+  file: string,
+  provider: FixtureMeta['provider'],
+  source: string,
+  path: string,
+  body: unknown,
+  note: string,
+  origin: FixtureMeta['origin'] = 'live-recording',
+): Promise<void> {
+  if (REFUSED.test(JSON.stringify(body)))
+    throw new Error(`${file}: the answer carries a word the copy-lint refuses`);
+  await save(
+    `demo/${file}`,
+    { provider, origin, source, request: `GET ${path}`, recordedAt: new Date().toISOString(), note },
+    body,
+  );
+}
+
+/** The demo set: every answer the demo scenarios read, keyless and live. */
+async function demo(): Promise<void> {
+  if (!wanted('demo')) return;
+  const keyless = 'Keyless.';
+  const list = (await getLive(COINGECKO_PUBLIC, STOCKS_PATH, 0)) as unknown[];
+  const kept = list.filter((item) => !REFUSED.test(JSON.stringify(item)));
+  const left = list.filter((item) => REFUSED.test(JSON.stringify(item)));
+  const leftStocks = parseStockList(left);
+  await saveDemo(
+    'coingecko/rwas-list.json',
+    'coingecko',
+    COINGECKO_PUBLIC,
+    STOCKS_PATH,
+    kept,
+    left.length === 0
+      ? `The stocks Coingecko lists as real-world assets. ${keyless} All ${String(list.length)} entries, as Coingecko sent them.`
+      : `The stocks Coingecko lists as real-world assets. ${keyless} A live excerpt: ${String(left.length)} of ${String(list.length)} entries are left out because their names carry a word this repository's copy-lint refuses; none of them is a stock any demo token's symbol could belong to. Every entry kept is as Coingecko sent it.`,
+    left.length === 0 ? 'live-recording' : 'live-excerpt',
+  );
+  const stocks = parseStockList(kept);
+  const assets = new Set<string>();
+  for (const scenario of SCENARIOS) {
+    const pay = knownToken('USDC');
+    if (pay === undefined) throw new Error('USDC is not a known token');
+    let mint = knownToken(scenario.token)?.mint;
+    if (mint === undefined && /^[a-z0-9-]+$/.test(scenario.token)) {
+      const path = coinPath(scenario.token);
+      const body = await getLive(COINGECKO_PUBLIC, path, 4_000);
+      mint = parseCoin(body).solana?.mint;
+      await saveDemo(
+        `coingecko/coin.${scenario.token}.json`,
+        'coingecko',
+        COINGECKO_PUBLIC,
+        path,
+        body,
+        `The coin entry of ${scenario.token}, for its Solana mint. ${keyless}`,
+      );
+    }
+    mint ??= scenario.token;
+    const multiPath = geckoterminalPath(tokensPath('solana', [mint, pay.mint]));
+    const multi = await getLive(GECKOTERMINAL_ROOT, multiPath, 7_000);
+    await saveDemo(
+      `geckoterminal/tokens-multi.${scenario.name}.json`,
+      'geckoterminal',
+      GECKOTERMINAL_ROOT,
+      multiPath,
+      multi,
+      `Market data of the token bought and USDC (scenario ${scenario.name}). ${keyless}`,
+    );
+    const infoPath = geckoterminalPath(tokenInfoPath('solana', mint));
+    const info = await getLive(GECKOTERMINAL_ROOT, infoPath, 7_000);
+    await saveDemo(
+      `geckoterminal/token-info.${scenario.name}.json`,
+      'geckoterminal',
+      GECKOTERMINAL_ROOT,
+      infoPath,
+      info,
+      `Holders and security flags of the token bought (scenario ${scenario.name}). ${keyless}`,
+    );
+    const symbol = parseTokensMulti(multi, 'solana').find((t) => t.address === mint)?.symbol ?? '';
+    const stock: RwaListItem | undefined = stockFor(symbol, stocks);
+    if (stockFor(symbol, leftStocks) !== undefined && stock === undefined) {
+      throw new Error(`${symbol} could belong to a stock the excerpt leaves out`);
+    }
+    if (stock !== undefined && !assets.has(stock.id)) {
+      assets.add(stock.id);
+      const path = rwaPath(stock.id);
+      const body = await getLive(COINGECKO_PUBLIC, path, 4_000);
+      await saveDemo(
+        `coingecko/rwa.${stock.id}.json`,
+        'coingecko',
+        COINGECKO_PUBLIC,
+        path,
+        body,
+        `The real-world asset ${stock.id} with its tokens and their market price. ${keyless}`,
+      );
+      if (tokensWithSymbol(parseRwa(body), symbol).length > 0) await pyth(stock.symbol);
+    }
+    const order = orderPath({
+      inputMint: pay.mint,
+      outputMint: mint,
+      amount: rawAmount(scenario.size, pay.decimals),
+      slippageBps: DEMO_SLIPPAGE_BPS,
+    });
+    const quote = await getLive(JUPITER_ROOT, order, 2_500);
+    await saveDemo(
+      `jupiter/order.${scenario.name}.json`,
+      'jupiter',
+      'https://api.jup.ag/swap/v2/order',
+      order,
+      quote,
+      `Swap ${scenario.size} USDC for ${scenario.token} (scenario ${scenario.name}). ${keyless} Quote only: no taker, so no transaction.`,
+    );
+  }
+}
+
+/** Pyth's equity feeds for a ticker, and the latest price of its US feed when Hermes answers without a key. */
+async function pyth(ticker: string): Promise<void> {
+  const feedsPath = pythFeedsPath(ticker);
+  const feeds = await getLive(HERMES_ROOT, feedsPath, 1_000);
+  const t = ticker.toUpperCase();
+  await saveDemo(
+    `pyth/feeds.${t.toLowerCase()}.json`,
+    'pyth',
+    HERMES_ROOT,
+    feedsPath,
+    feeds,
+    `Pyth's equity price feeds for ${t}. Keyless.`,
+  );
+  const us = (feeds as unknown[]).find((f) => rec(rec(f)['attributes'])['symbol'] === `Equity.US.${t}/USD`);
+  const id = rec(us)['id'];
+  if (typeof id !== 'string') throw new Error(`Pyth has no Equity.US.${t}/USD feed`);
+  const latestPath = pythLatestPath(id);
+  try {
+    const latest = await getLive(HERMES_ROOT, latestPath, 1_000);
+    await saveDemo(
+      `pyth/latest.${t.toLowerCase()}.json`,
+      'pyth',
+      HERMES_ROOT,
+      latestPath,
+      latest,
+      `The latest price of Equity.US.${t}/USD. Keyless.`,
+    );
+  } catch (e) {
+    console.warn(
+      `not recorded: the latest Pyth price of ${t} (${e instanceof Error ? e.message : 'unknown'})`,
+    );
+  }
+}
+
+if (picked.length === 0 || !picked.every((p) => p === 'demo')) {
+  await jupiter();
+  await solana();
+  await coingeckoExamples();
+}
+await demo();

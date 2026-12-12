@@ -47,6 +47,8 @@ expect 1 jupiter-key-in-code    "const k = 'jup_$(alnum 32)';"
 expect 1 fixture-api-key-field  "{\"apiKey\": \"$(b58 44)\"}" fixtures/jupiter/order.json
 expect 1 fixture-jupiter-key    "{\"ammKey\": \"jup_$(alnum 32)\"}" fixtures/jupiter/order.json
 expect 1 amm-key-outside        "{\"ammKey\": \"$(b58 44)\"}" src/quote/order.json
+expect 1 amm-key-other-demo     "{\"ammKey\": \"$(b58 44)\"}" fixtures/demo/geckoterminal/order.json
+expect 1 demo-api-key-field     "{\"apiKey\": \"$(b58 44)\"}" fixtures/demo/jupiter/order.json
 
 # Things that look alike and must pass.
 expect 0 clean-example          "$(cat "$ROOT/.env.example")"
@@ -57,6 +59,7 @@ expect 0 solana-address         "SOLANA_ANCHOR_ADDRESS=$(b58 44)"
 expect 0 solana-signature       "| anchor | $(b58 88) |"
 expect 0 env-names-in-code      "const key = env['COINGECKO_API_KEY'] ?? env['JUPITER_API_KEY'];"
 expect 0 jupiter-pool-address   "{\"swapInfo\": {\"ammKey\": \"$(b58 44)\", \"label\": \"Whirlpool\"}}" fixtures/jupiter/order.json
+expect 0 demo-pool-address      "{\"swapInfo\": {\"ammKey\": \"$(b58 44)\", \"label\": \"Whirlpool\"}}" fixtures/demo/jupiter/order.json
 
 if [[ "$fail" != 0 ]]; then echo "gitleaks-selftest: FAILED" >&2; exit 1; fi
 echo "gitleaks-selftest: all cases passed"

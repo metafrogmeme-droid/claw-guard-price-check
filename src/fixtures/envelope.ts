@@ -2,6 +2,8 @@
 // envelope: `_fixture` says where the body came from, `body` is the answer itself.
 //
 //   live-recording      the answer a real request got, unchanged
+//   live-excerpt        the answer a real request got, with the entries its note names left out (a long list
+//                       answer trimmed to what the fixtures need); every entry kept is unchanged
 //   documented-example  an example answer from the provider's public API reference; its figures are examples,
 //                       not market data from the recording date
 //
@@ -11,10 +13,10 @@ import { join } from 'node:path';
 
 import { record } from '../http.js';
 
-export const FIXTURE_ORIGINS = ['live-recording', 'documented-example'] as const;
+export const FIXTURE_ORIGINS = ['live-recording', 'live-excerpt', 'documented-example'] as const;
 export type FixtureOrigin = (typeof FIXTURE_ORIGINS)[number];
 
-export const FIXTURE_PROVIDERS = ['coingecko', 'jupiter', 'solana'] as const;
+export const FIXTURE_PROVIDERS = ['coingecko', 'geckoterminal', 'jupiter', 'pyth', 'solana'] as const;
 export type FixtureProvider = (typeof FIXTURE_PROVIDERS)[number];
 
 export interface FixtureMeta {
@@ -107,9 +109,15 @@ export function findFixture(fixtures: readonly Fixture[], request: string): Fixt
   return fixtures.find((f) => f._fixture.request === request);
 }
 
+const HOW: Readonly<Record<FixtureOrigin, string>> = {
+  'live-recording': 'live recording',
+  'live-excerpt': 'live excerpt',
+  'documented-example': 'documented example',
+};
+
 /** How an output says it came from a fixture: "fixture: live recording from api.jup.ag, 2026-12-06". */
 export function fixtureLabel(meta: FixtureMeta): string {
-  const how = meta.origin === 'live-recording' ? 'live recording' : 'documented example';
+  const how = HOW[meta.origin];
   const host = URL.canParse(meta.source) ? new URL(meta.source).host : '';
   return `fixture: ${how} from ${host === '' ? meta.source : host}, ${meta.recordedAt.slice(0, 10)}`;
 }

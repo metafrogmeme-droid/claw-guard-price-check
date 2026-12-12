@@ -1,0 +1,141 @@
+{
+  "_fixture": {
+    "provider": "coingecko",
+    "origin": "live-recording",
+    "source": "https://api.coingecko.com/api/v3",
+    "request": "GET /rwas/bloom-energy?tokens=true&tokenized_market_data=true",
+    "recordedAt": "2026-12-12T17:25:22.749Z",
+    "note": "The real-world asset bloom-energy with its tokens and their market price. Keyless."
+  },
+  "body": {
+    "id": "bloom-energy",
+    "symbol": "be",
+    "name": "Bloom Energy",
+    "asset_type": "stock",
+    "image": {
+      "thumb": "https://coin-images.coingecko.com/coins/images/102175187/thumb/BEB.png?1785457021",
+      "small": "https://coin-images.coingecko.com/coins/images/102175187/small/BEB.png?1785457021",
+      "large": "https://coin-images.coingecko.com/coins/images/102175187/large/BEB.png?1785457021"
+    },
+    "web_slug": "bloom-energy",
+    "tokens": [
+      {
+        "id": "bloom-energy-bstocks-tokenized-stock",
+        "symbol": "beb",
+        "name": "Bloom Energy (bStocks Tokenized Stock)",
+        "platforms": {
+          "binance-smart-chain": "0x5519de00f5388c17d886b97cb5d2d43a812a82bc"
+        },
+        "issuer_details": {
+          "id": "bstocks-ecosystem",
+          "name": "BTech Holdings Limited"
+        }
+      },
+      {
+        "id": "bloom-energy-ondo-tokenized",
+        "symbol": "beon",
+        "name": "Bloom Energy (Ondo Tokenized)",
+        "platforms": {
+          "ethereum": "0x92e04b1fcc2b16347820241d226853cf01c9ebab",
+          "binance-smart-chain": "0x17d03ae104a9d12e9e5794efb109b817dd7f3404",
+          "solana": "bBMTGF7atoCizHMT3KCeqJzqR2gXFSUXr53AEDgondo"
+        },
+        "issuer_details": {
+          "id": "ondo-tokenized-assets",
+          "name": "Ondo Finance"
+        }
+      },
+      {
+        "id": "bloom-energy-robinhood-tokenized-stock",
+        "symbol": "be",
+        "name": "Bloom Energy • Robinhood Token",
+        "platforms": {
+          "robinhood": "0x822cc93ffd030293e9842c30bbd678f530701867"
+        },
+        "issuer_details": {
+          "id": "robinhood-chain-stocks-ecosystem",
+          "name": "Robinhood Assets (Jersey) Limited"
+        }
+      },
+      {
+        "id": "bloom-energy-rstock",
+        "symbol": "rbe",
+        "name": "Bloom Energy Tokenized Stock (Reality)",
+        "platforms": {
+          "arbitrum-one": "0x1a0279b9da7cabfff39bf978f3a6608c14a712c0",
+          "morph-l2": "0x8cb2db52cfcb03d822e91d9cfb52c51ba6ab1519"
+        },
+        "issuer_details": {
+          "id": "reality-ecosystem",
+          "name": "Reality"
+        }
+      },
+      {
+        "id": "bloom-energy-corporation-coinbase-tokenized-stock",
+        "symbol": "bec",
+        "name": "Bloom Energy Corporation (Coinbase Tokenized Stock)",
+        "platforms": {
+          "base": "0xb20000000000000000000016f9dfe862feba122b"
+        },
+        "issuer_details": {
+          "id": "coinbase-ecosystem",
+          "name": "Coinbase"
+        }
+      },
+      {
+        "id": "bloom-energy-xstock",
+        "symbol": "bex",
+        "name": "Bloom Energy xStock",
+        "platforms": {
+          "arbitrum-one": "0xdcf5f4a677514c293474556133dcfd3276f5e998",
+          "mantle": "0xdcf5f4a677514c293474556133dcfd3276f5e998",
+          "binance-smart-chain": "0xdcf5f4a677514c293474556133dcfd3276f5e998",
+          "ethereum": "0xdcf5f4a677514c293474556133dcfd3276f5e998",
+          "hyperevm": "0xdcf5f4a677514c293474556133dcfd3276f5e998",
+          "ink": "0xdcf5f4a677514c293474556133dcfd3276f5e998",
+          "optimistic-ethereum": "0xdcf5f4a677514c293474556133dcfd3276f5e998",
+          "solana": "XsmGSEqT6VXpVis3aVBDxaNwPgHNXbkjkVUCncsLkNB",
+          "the-open-network": "EQCvut-8Kw1p391DLOceB1MhXMLD1VXk5NUiOvAz8MvyqwDS",
+          "x-layer": "0xdcf5f4a677514c293474556133dcfd3276f5e998"
+        },
+        "issuer_details": {
+          "id": "xstocks-ecosystem",
+          "name": "xStocks"
+        }
+      },
+      {
+        "id": "bloom-energy-stove-tokenized-stock",
+        "symbol": "bes",
+        "name": "Bloom Energy (Stove Tokenized Stock)",
+        "platforms": {
+          "arbitrum-one": "0x05b14ee2eac9a0e6ba60be552ed3b1151f31182c",
+          "binance-smart-chain": "0x3885cd3104f19961abc54b3dccb59cf539fc4748"
+        },
+        "issuer_details": {
+          "id": "stove-ecosystem",
+          "name": "Stove Finance"
+        }
+      }
+    ],
+    "tokenized_market_data": {
+      "current_price": 177.73270688174676,
+      "market_cap": 3916027.9590497576,
+      "total_volume": 1044905.500630555,
+      "high_24h": 178.3666302544714,
+      "low_24h": 174.936377547806,
+      "price_change_24h": 1.5425011188545454,
+      "price_change_percentage_24h": 0.87547,
+      "market_cap_change_24h": 173939.27869829023,
+      "market_cap_change_percentage_24h": 4.64819,
+      "last_updated": "2026-12-12T17:24:00Z",
+      "price_change_percentage_1h_in_currency": -0.12991,
+      "price_change_percentage_24h_in_currency": 0.87547,
+      "price_change_percentage_7d_in_currency": -15.41281,
+      "price_change_percentage_14d_in_currency": 10.36185,
+      "price_change_percentage_30d_in_currency": -13.32795,
+      "price_change_percentage_200d_in_currency": null,
+      "price_change_percentage_1y_in_currency": null
+    },
+    "last_updated": "2026-12-12T17:24:00Z"
+  }
+}

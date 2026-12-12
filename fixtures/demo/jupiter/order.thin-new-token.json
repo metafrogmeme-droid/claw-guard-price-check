@@ -1,0 +1,87 @@
+{
+  "_fixture": {
+    "provider": "jupiter",
+    "origin": "live-recording",
+    "source": "https://api.jup.ag/swap/v2/order",
+    "request": "GET /swap/v2/order?inputMint=EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v&outputMint=5MeWu6iK8F4TkL6gV6CDzKngEzncSLNsBSfJM2GJpump&amount=20000000&slippageBps=50",
+    "recordedAt": "2026-12-12T17:25:04.138Z",
+    "note": "Swap 20 USDC for 5MeWu6iK8F4TkL6gV6CDzKngEzncSLNsBSfJM2GJpump (scenario thin-new-token). Keyless. Quote only: no taker, so no transaction."
+  },
+  "body": {
+    "swapType": "aggregator",
+    "inAmount": "20000000",
+    "outAmount": "12075956980134",
+    "otherAmountThreshold": "12015577195233",
+    "swapMode": "ExactIn",
+    "slippageBps": 50,
+    "priceImpactPct": "-0.020000577370100626",
+    "routePlan": [
+      {
+        "percent": 100,
+        "bps": 10000,
+        "usdValue": 19.99772774209276,
+        "swapInfo": {
+          "ammKey": "H7o7KCr5n3whqcPsPkeCPWrzivKrarqzidD3kt8fijvB",
+          "label": "Deriverse",
+          "inputMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+          "outputMint": "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",
+          "inAmount": "20000000",
+          "outAmount": "20007783"
+        }
+      },
+      {
+        "percent": 100,
+        "bps": 10000,
+        "usdValue": 19.99772774209276,
+        "swapInfo": {
+          "ammKey": "5kfEHdRZJ8tJn4E6MH5CATVD7s7zVN292rxs7AnPzgyp",
+          "label": "Meteora DLMM Pro",
+          "inputMint": "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",
+          "outputMint": "So11111111111111111111111111111111111111112",
+          "inAmount": "20007783",
+          "outAmount": "346093159"
+        }
+      },
+      {
+        "percent": 100,
+        "bps": 10000,
+        "usdValue": 19.99772774209276,
+        "swapInfo": {
+          "ammKey": "C37QYyE4DbiZvAZS2qzmF5uMruFxcesU59K4J4cZbDvY",
+          "label": "Pump.fun",
+          "inputMint": "So11111111111111111111111111111111111111112",
+          "outputMint": "5MeWu6iK8F4TkL6gV6CDzKngEzncSLNsBSfJM2GJpump",
+          "inAmount": "346093159",
+          "outAmount": "12088045025159"
+        }
+      }
+    ],
+    "feeMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+    "feeBps": 10,
+    "platformFee": {
+      "feeBps": 10,
+      "feeMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+    },
+    "signatureFeeLamports": 0,
+    "signatureFeePayer": null,
+    "prioritizationFeeLamports": 0,
+    "prioritizationFeePayer": null,
+    "rentFeeLamports": 0,
+    "rentFeePayer": null,
+    "transaction": null,
+    "gasless": false,
+    "jitOptimized": false,
+    "taker": null,
+    "inputMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+    "outputMint": "5MeWu6iK8F4TkL6gV6CDzKngEzncSLNsBSfJM2GJpump",
+    "router": "metis",
+    "guaranteedPrice": false,
+    "requestId": "01a26b49-6d88-714e-96f7-17f2d93f2915",
+    "inUsdValue": 19.99772774209276,
+    "outUsdValue": 19.597761641160826,
+    "swapUsdValue": 19.99772774209276,
+    "priceImpact": -2.0000577370100627,
+    "mode": "manual",
+    "totalTime": 109
+  }
+}

@@ -18,6 +18,7 @@ import {
 } from '../src/fixtures/envelope.js';
 
 const ROOT = join(import.meta.dirname, '..', 'fixtures');
+const DEMO = join(ROOT, 'demo');
 
 const meta: FixtureMeta = {
   provider: 'jupiter',
@@ -80,6 +81,18 @@ describe('fixture envelope', () => {
     expect(fixtureLabel({ ...meta, source: 'a note on paper' })).toBe(
       'fixture: live recording from a note on paper, 2026-12-06',
     );
+    expect(
+      fixtureLabel({ ...meta, origin: 'live-excerpt', source: 'https://api.coingecko.com/api/v3' }),
+    ).toBe('fixture: live excerpt from api.coingecko.com, 2026-12-06');
+  });
+
+  it('knows the providers and origins of the MVP: GeckoTerminal and Pyth answers, and live excerpts', () => {
+    expect(FIXTURE_PROVIDERS).toEqual(['coingecko', 'geckoterminal', 'jupiter', 'pyth', 'solana']);
+    for (const provider of FIXTURE_PROVIDERS) {
+      expect(parseFixture(envelope({ ...meta, provider }), 'a.json')._fixture.provider).toBe(provider);
+    }
+    const excerpt = parseFixture(envelope({ ...meta, origin: 'live-excerpt' }), 'a.json');
+    expect(excerpt._fixture.origin).toBe('live-excerpt');
   });
 
   it('loads the files of one provider sorted by name, skips other files, and refuses a stray provider', async () => {
@@ -97,7 +110,7 @@ describe('fixture envelope', () => {
 
 describe('the recorded fixtures', () => {
   it('all parse, each under its provider, and say how they were made', async () => {
-    const [coingecko, jupiter, solana] = await Promise.all(
+    const [coingecko, geckoterminal, jupiter, pyth, solana] = await Promise.all(
       FIXTURE_PROVIDERS.map((p) => loadFixtures(ROOT, p)),
     );
     expect(coingecko?.map((f) => f._fixture.request)).toEqual([
@@ -106,28 +119,40 @@ describe('the recorded fixtures', () => {
       'GET /onchain/networks/solana/tokens/8J69rbLTzWWgUJziFY8jeu5tDwEPBwUz4pKBMr5rpump/info',
       'GET /onchain/networks/solana/tokens/multi/8J69rbLTzWWgUJziFY8jeu5tDwEPBwUz4pKBMr5rpump,2g4LS3y2myPe6vj9wTvoBE1wKqxvhnZPoZA9QU9upump?include=top_pools',
     ]);
-    // Coingecko answers need a key (Q2): until M1 records them live, they are the API reference's examples.
+    // the tests' Coingecko answers are the API reference's examples; the demo set (below) is recorded live
     for (const f of coingecko ?? []) expect(f._fixture.origin).toBe('documented-example');
     for (const f of [...(jupiter ?? []), ...(solana ?? [])]) expect(f._fixture.origin).toBe('live-recording');
     expect(jupiter).toHaveLength(2);
     expect(solana).toHaveLength(2);
+    expect([geckoterminal, pyth]).toEqual([[], []]);
+  });
+
+  it('the demo set: every provider but Solana, recorded live, nothing written by hand', async () => {
+    const demo = await Promise.all(FIXTURE_PROVIDERS.map((p) => loadFixtures(DEMO, p)));
+    expect(demo.map((d) => d.length > 0)).toEqual([true, true, true, true, false]);
+    for (const f of demo.flat()) expect(['live-recording', 'live-excerpt']).toContain(f._fixture.origin);
   });
 
   it('hold no key, no header and no transaction', async () => {
     const files: string[] = [];
-    for (const provider of FIXTURE_PROVIDERS) {
-      for (const name of await readdir(join(ROOT, provider))) files.push(join(ROOT, provider, name));
+    for (const dir of [ROOT, DEMO]) {
+      for (const provider of FIXTURE_PROVIDERS) {
+        const names = await readdir(join(dir, provider)).catch(() => []);
+        for (const name of names) files.push(join(dir, provider, name));
+      }
     }
-    expect(files.length).toBeGreaterThan(0);
+    expect(files.length).toBeGreaterThan(20);
     for (const file of files) {
       const text = await readFile(file, 'utf8');
       expect(text, file).not.toMatch(
         /x-cg-(demo|pro)-api-key|x_cg_(demo|pro)_api_key|x-api-key|authorization/i,
       );
     }
-    for (const f of await loadFixtures(ROOT, 'jupiter')) {
-      expect((f.body as { transaction?: unknown }).transaction, f._fixture.request).toBeNull();
-      expect(f._fixture.request).not.toMatch(/taker=/);
+    for (const dir of [ROOT, DEMO]) {
+      for (const f of await loadFixtures(dir, 'jupiter')) {
+        expect((f.body as { transaction?: unknown }).transaction, f._fixture.request).toBeNull();
+        expect(f._fixture.request).not.toMatch(/taker=/);
+      }
     }
   });
 
