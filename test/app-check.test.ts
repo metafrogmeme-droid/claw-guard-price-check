@@ -130,6 +130,28 @@ describe('a check from a token and a size', () => {
     expect(e.message).toMatch(/no readable quotedAt/);
   });
 
+  it('checks a caller quote that is not for this swap: QUOTE_MISMATCH, with no figures and no credits to show', async () => {
+    const rt = await fixtures();
+    const odd = 'Hx6LbkMHe69DYawhPyVNs8Apa6tyfogfzQV6a7XkwBUU';
+    const pc = await priceCheck(
+      {
+        inputMint: USDC_MINT,
+        outputMint: odd,
+        amount: 1_000_000n,
+        quote: { quotedAt: '2026-12-12T17:00:00.000Z', inAmount: 'many' },
+      },
+      { runtime: rt, policy: DEFAULT_POLICY, journal: await tempJournal() },
+    );
+    expect(pc.swap).toBe(`swap 1000000 raw units of USDC for ${odd}`);
+    expect(pc.result.codes).toEqual(['QUOTE_MISMATCH']);
+    expect(pc.result.receipt.data['request']).toMatchObject({ callerQuote: true });
+    const lines = checkText(pc, undefined);
+    expect(lines[0]).toBe('Blocked by your rule: QUOTE_MISMATCH');
+    expect(lines).not.toContain('Figures:');
+    expect(lines).not.toContain('Data from:');
+    expect(lines.at(-1)).toBe(`Receipt 0: ${pc.result.receipt.hash} (fixture data)`);
+  });
+
   it('live: no label, and the receipt carries none', async () => {
     const rt = await worldRuntime();
     const pc = await priceCheck(
@@ -154,7 +176,7 @@ describe('the answer as text and as JSON', () => {
     const pc = await demo();
     const lines = checkText(pc, 'runs/fixture-receipts.jsonl');
     expect(lines[0]).toBe(pc.result.line);
-    expect(lines[1]).toBe('Data: fixture data, recorded in fixtures/demo; not live prices');
+    expect(lines[1]).toBe('Data: fixture data: recorded answers, not live prices');
     expect(lines).toContain(`Swap: ${pc.swap}`);
     expect(lines).toContain('Why:');
     for (const f of pc.result.findings) expect(lines).toContain(`  ${f.code}: ${f.reason}`);

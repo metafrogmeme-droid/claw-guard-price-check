@@ -1,20 +1,13 @@
 // A check's answer as text and as JSON, the same for every entry point. The line comes first and is the only
-// text that reads like one of the three lines. In fixture mode every answer says "fixture data". Wherever a
-// figure shows Coingecko, GeckoTerminal or Pyth data, their credit is printed with its link.
-import { FIXTURE_DATA } from '../runtime.js';
+// text that reads like one of the three lines. In fixture mode every answer says "fixture data" (the label).
+// Wherever a figure shows Coingecko, GeckoTerminal or Pyth data, their credit is printed with its link.
 import type { PriceCheck } from './price-check.js';
 
 /** The answer as lines of text. `journal` is where the receipt was written, when there is a file. */
 export function checkText(pc: PriceCheck, journal: string | undefined): string[] {
   const { result } = pc;
   const lines = [result.line];
-  if (pc.label !== undefined) {
-    lines.push(
-      pc.label === FIXTURE_DATA
-        ? `Data: ${FIXTURE_DATA}, recorded in fixtures/demo; not live prices`
-        : `Data: ${pc.label}`,
-    );
-  }
+  if (pc.label !== undefined) lines.push(`Data: ${pc.label}: recorded answers, not live prices`);
   lines.push(`Swap: ${pc.swap}`);
   if (result.findings.length > 0) {
     lines.push('', 'Why:');

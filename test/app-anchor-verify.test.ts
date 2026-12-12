@@ -155,6 +155,27 @@ describe('anchor the journal head', () => {
     expect(v.anchor.status).toBe('verified');
   });
 
+  it('refuses when the balance cannot be read, and looks again when a status read fails', async () => {
+    const signer = signerFromSecretText(throwawayKey().text);
+    const node = fakeDevnet();
+    node.getBalance = () => Promise.reject(new Error('node busy'));
+    const r = await anchorJournal(await journalWithChecks(), { rpc: node, signer, sleep: noSleep });
+    expect(r).toEqual({
+      kind: 'refused',
+      reason: `could not read the balance of the anchor key ${signer.address}: node busy. Nothing was signed or sent.`,
+    });
+
+    const flaky = fakeDevnet();
+    let looks = 0;
+    flaky.getSignatureStatus = () => {
+      looks += 1;
+      return looks === 1 ? Promise.reject(new Error('timeout')) : Promise.resolve({ confirmed: true });
+    };
+    const a = await anchorJournal(await journalWithChecks(), { rpc: flaky, signer, sleep: noSleep });
+    expect(a).toMatchObject({ kind: 'anchored', confirmed: true });
+    expect(looks).toBe(2);
+  });
+
   it('reads an anchor receipt only when its data is whole', () => {
     const base = nextReceipt(undefined, {
       ts: '2026-12-12T18:00:00.000Z',
@@ -299,6 +320,45 @@ describe('verify a receipt', () => {
     expect((await verifyReceipt([unknown], { offline: true })).problems).toEqual([
       'receipt 0 holds codes the catalogue does not have: unknown rule code: NOT_A_CODE',
     ]);
+  });
+
+  it('a check receipt without a list of codes is not verified', async () => {
+    const r = nextReceipt(undefined, {
+      ts: '2026-12-12T18:00:00.000Z',
+      kind: 'check',
+      policyHash: ZERO_HASH,
+      data: { line: 'Allowed: within your limits', outcome: 'allowed', codes: 'none' },
+    });
+    expect((await verifyReceipt([r], { offline: true })).problems).toEqual([
+      'receipt 0 holds no list of codes',
+    ]);
+    await expect(verifyReceipt([r], {})).rejects.toThrow(/needs a devnet node, or offline/);
+  });
+
+  it('an anchor that devnet cannot be asked about, or that names a receipt after it, is not verified', async () => {
+    const { journal, node } = await anchored();
+    node.getTransaction = () => Promise.reject(new Error('node busy'));
+    const busy = await verifyReceipt(journal.receipts, { node });
+    expect(JSON.stringify(busy.anchor)).toMatch(/could not read transaction .* from devnet: node busy/);
+
+    const [a, b, anchor] = journal.receipts;
+    if (a === undefined || b === undefined || anchor === undefined) return;
+    const ahead = nextReceipt(b, {
+      ts: anchor.ts,
+      kind: 'anchor',
+      policyHash: ZERO_HASH,
+      data: { ...anchor.data, anchoredSeq: 2 },
+    });
+    const v = await verifyReceipt([a, b, ahead], { node: fakeDevnet(), target: '2' });
+    expect(JSON.stringify(v.anchor)).toMatch(/names receipt 2, which is not before it/);
+    const torn = nextReceipt(b, {
+      ts: anchor.ts,
+      kind: 'anchor',
+      policyHash: ZERO_HASH,
+      data: { anchoredSeq: 1 },
+    });
+    const t = await verifyReceipt([a, b, torn], { node: fakeDevnet() });
+    expect(JSON.stringify(t.anchor)).toMatch(/does not hold a whole devnet anchor/);
   });
 
   it('refuses an anchor devnet does not hold, one on another cluster, and a forged one', async () => {
