@@ -85,6 +85,15 @@ export interface RwaListItem {
   readonly name: string;
 }
 
+/** From /coins/{id}: what a check needs to ask about a coin by its Coingecko id. */
+export interface CoinEntry {
+  readonly id: string;
+  readonly symbol: string;
+  readonly name: string;
+  /** The coin's Solana mint, when Coingecko lists one, with its decimals when the entry gives them. */
+  readonly solana: { readonly mint: string; readonly decimals: number | undefined } | undefined;
+}
+
 export interface CoingeckoSource {
   /** Market data for up to 30 tokens in one call. Tokens Coingecko does not know are left out. */
   tokens(network: Network, addresses: readonly string[]): Promise<Sourced<readonly TokenMarket[]>>;
@@ -92,6 +101,8 @@ export interface CoingeckoSource {
   rwa(id: string): Promise<Sourced<RwaAsset>>;
   /** The stocks Coingecko lists as real-world assets. */
   stocks(): Promise<Sourced<readonly RwaListItem[]>>;
+  /** A coin's entry, for its Solana mint. */
+  coin(id: string): Promise<Sourced<CoinEntry>>;
 }
 
 export class CoingeckoError extends Error {

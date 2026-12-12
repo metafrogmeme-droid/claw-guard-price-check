@@ -5,6 +5,7 @@ import { record, text } from '../http.js';
 import { ASSET_ID, MAX_ASSET_ID } from './requests.js';
 import {
   CoingeckoError,
+  type CoinEntry,
   type Flag,
   type Network,
   type RwaAsset,
@@ -197,4 +198,27 @@ export function parseStockList(body: unknown): RwaListItem[] {
     if (id.length > MAX_ASSET_ID || !ASSET_ID.test(id)) return [];
     return [{ id, symbol, name: text(at(item, 'name')) ?? '' }];
   });
+}
+
+/** Throws CoingeckoError when the answer is not a coin entry. */
+export function parseCoin(body: unknown): CoinEntry {
+  const id = text(at(body, 'id'));
+  if (id === undefined || id === '') throw new CoingeckoError('the coin answer has no coin id');
+  const mint = at(body, 'platforms', 'solana');
+  const detail = record(at(body, 'detail_platforms', 'solana'));
+  const places = detail?.['decimal_place'];
+  const decimals =
+    detail?.['contract_address'] === mint &&
+    typeof places === 'number' &&
+    Number.isInteger(places) &&
+    places >= 0 &&
+    places <= 255
+      ? places
+      : undefined;
+  return {
+    id,
+    symbol: text(at(body, 'symbol')) ?? '',
+    name: text(at(body, 'name')) ?? '',
+    solana: isKey(mint) ? { mint, decimals } : undefined,
+  };
 }

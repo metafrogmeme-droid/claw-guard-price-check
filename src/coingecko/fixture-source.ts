@@ -2,8 +2,8 @@
 // fixture's own description, so a documented example is never shown as live market data.
 import { findFixture, fixtureLabel, type Fixture } from '../fixtures/envelope.js';
 import { COINGECKO_CREDIT, type Sourced } from '../sourced.js';
-import { parseRwa, parseStockList, parseTokenInfo, parseTokensAnswer } from './parse.js';
-import { rwaPath, STOCKS_PATH, tokenInfoPath, tokensPath } from './requests.js';
+import { parseCoin, parseRwa, parseStockList, parseTokenInfo, parseTokensAnswer } from './parse.js';
+import { coinPath, rwaPath, STOCKS_PATH, tokenInfoPath, tokensPath } from './requests.js';
 import { CoingeckoError, type CoingeckoSource } from './types.js';
 
 /** Answers only the requests a fixture was recorded for; any other request is a CoingeckoError. */
@@ -41,5 +41,6 @@ export function fixtureCoingeckoSource(fixtures: readonly Fixture[]): CoingeckoS
       ),
     rwa: (id) => answer(() => rwaPath(id), parseRwa),
     stocks: () => answer(() => STOCKS_PATH, parseStockList),
+    coin: (id) => answer(() => coinPath(id), parseCoin),
   };
 }
