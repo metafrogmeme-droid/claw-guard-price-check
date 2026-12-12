@@ -62,6 +62,8 @@ export interface CheckDeps {
   readonly journal: ReceiptLog;
   /** The check's clock. */
   readonly now?: () => Date;
+  /** What the data is when it is not live ("fixture data"); kept in the receipt. Undefined for live data. */
+  readonly label?: string | undefined;
 }
 
 /** How far ahead of the gate's clock a caller's quote may be dated: clocks drift a little. */
@@ -273,9 +275,15 @@ function summarize(report: Report): Summary {
 }
 
 /** The receipt's payload: the request (cut short), the answer, and the trade size the daily cap adds up. */
-function receiptData(request: CheckRequest, s: Summary, size: Ratio | undefined): Record<string, unknown> {
+function receiptData(
+  request: CheckRequest,
+  s: Summary,
+  size: Ratio | undefined,
+  label: string | undefined,
+): Record<string, unknown> {
   const slippage = request.slippageBps;
   return {
+    ...(label === undefined ? {} : { data: label }),
     request: {
       inputMint: brief(request.inputMint, MAX_REQUEST_FIELD),
       outputMint: brief(request.outputMint, MAX_REQUEST_FIELD),
@@ -304,7 +312,11 @@ export async function runCheck(request: CheckRequest, deps: CheckDeps): Promise<
   const hash = policyHash(deps.policy);
   const receipt = await deps.journal.appendWith((receipts) => {
     if (size !== undefined) checkDailyCap(receipts, size, deps.policy, now, report);
-    return { kind: 'check', policyHash: hash, data: receiptData(request, summarize(report), size) };
+    return {
+      kind: 'check',
+      policyHash: hash,
+      data: receiptData(request, summarize(report), size, deps.label),
+    };
   });
   return { ...summarize(report), policyHash: hash, receipt };
 }

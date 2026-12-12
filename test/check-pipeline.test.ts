@@ -84,6 +84,8 @@ describe('a check within every limit', () => {
       findings: [],
       sizeUsd: '50',
     });
+    // a live check's receipt carries no data label; a fixture check's says "fixture data" (runtime.test.ts)
+    expect(r.receipt.data).not.toHaveProperty('data');
     expect(await readJournal(s.journal.path)).toEqual([r.receipt]);
   });
 

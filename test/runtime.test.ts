@@ -51,6 +51,7 @@ describe('fixture mode', () => {
         now: () => now ?? new Date(),
       });
       lines[s.name] = r.line;
+      expect(r.receipt.data['data'], s.name).toBe(FIXTURE_DATA);
       for (const f of r.figures) {
         if (
           f.source.startsWith('computed') ||
