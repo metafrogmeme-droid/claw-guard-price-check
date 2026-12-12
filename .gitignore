@@ -32,3 +32,7 @@ id.json
 
 # local run output (receipt journals, anchors)
 runs/
+
+# the page's built script and demo set (pnpm web:build)
+web/app.js
+web/fixtures.json

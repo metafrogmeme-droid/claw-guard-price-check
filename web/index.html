@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Claw Guard Price Check</title>
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <header>
+      <h1>Claw Guard Price Check</h1>
+      <p>
+        Before an AI agent signs a Solana swap, this gate prices the token from Coingecko data and the Jupiter
+        quote, compares it with a reference price, applies the owner's limits, and answers with one line.
+      </p>
+    </header>
+
+    <main>
+      <form id="check">
+        <fieldset>
+          <legend>Swap to check</legend>
+          <label for="scenario">Demo swap</label>
+          <select id="scenario" name="scenario"></select>
+          <label for="token">Token to buy: a Coingecko id, a Solana mint, or USDC, USDT or SOL</label>
+          <input id="token" name="token" autocomplete="off" spellcheck="false" required />
+          <label for="size">Size, in USDC</label>
+          <input id="size" name="size" inputmode="decimal" autocomplete="off" required />
+        </fieldset>
+        <fieldset id="source">
+          <legend>Answer from</legend>
+          <label class="choice"
+            ><input type="radio" name="source" value="page" checked /> this page, on fixture data</label
+          >
+          <label class="choice" id="api-choice" hidden
+            ><input type="radio" name="source" value="api" /> the API at this address (<span id="api-mode"
+              >live</span
+            >)</label
+          >
+        </fieldset>
+        <button type="submit">Check</button>
+        <p id="status" role="status"></p>
+      </form>
+
+      <section id="answer" hidden aria-live="polite">
+        <p id="line" class="line"></p>
+        <p id="data" class="data"></p>
+        <p id="swap"></p>
+        <div id="why-block">
+          <h2>Why</h2>
+          <ul id="why"></ul>
+        </div>
+        <h2>Figures</h2>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Figure</th>
+              <th scope="col">Value</th>
+              <th scope="col">Source</th>
+            </tr>
+          </thead>
+          <tbody id="figures"></tbody>
+        </table>
+        <p id="credits" class="credits"></p>
+        <p id="receipt" class="receipt"></p>
+      </section>
+    </main>
+
+    <footer>
+      <p class="credits">
+        Data: <a href="https://www.coingecko.com/en/api">Powered by Coingecko API</a> ·
+        <a href="https://www.geckoterminal.com">On-chain data provided by GeckoTerminal</a> ·
+        <a href="https://www.pyth.network">Stock reference price from Pyth Network</a> · quotes from Jupiter.
+      </p>
+      <p>
+        Read-only demo. On this page every answer is fixture data: Coingecko, GeckoTerminal and Jupiter
+        answers recorded on 12 December 2026, checked under the default limits. It never signs or sends a
+        swap.
+      </p>
+    </footer>
+  </body>
+</html>

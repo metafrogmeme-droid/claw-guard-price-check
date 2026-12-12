@@ -1,0 +1,137 @@
+:root {
+  color-scheme: light dark;
+  --ink: #1b1d21;
+  --muted: #5b6270;
+  --line: #d9dce2;
+  --paper: #ffffff;
+  --allowed: #17663a;
+  --ok: #8a5a00;
+  --blocked: #a1261c;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ink: #e8eaee;
+    --muted: #a3a9b5;
+    --line: #3a3f48;
+    --paper: #15171b;
+    --allowed: #5fd08f;
+    --ok: #f0b64a;
+    --blocked: #ff7b6e;
+  }
+}
+body {
+  margin: 0 auto;
+  max-width: 60rem;
+  padding: 1.5rem 1rem 3rem;
+  font:
+    16px/1.5 system-ui,
+    sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+}
+h1 {
+  margin: 0 0 0.25rem;
+  font-size: 1.6rem;
+}
+h2 {
+  font-size: 1.05rem;
+  margin: 1.5rem 0 0.5rem;
+}
+header p,
+footer p {
+  color: var(--muted);
+  margin: 0.25rem 0;
+}
+fieldset {
+  border: 1px solid var(--line);
+  border-radius: 0.4rem;
+  margin: 1rem 0;
+  padding: 0.75rem 1rem;
+}
+label {
+  display: block;
+  margin-top: 0.6rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+label.choice {
+  color: var(--ink);
+}
+input:not([type]),
+select {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  padding: 0.35rem 0.5rem;
+  margin-top: 0.2rem;
+}
+button {
+  font: inherit;
+  padding: 0.45rem 1.4rem;
+  cursor: pointer;
+}
+.line {
+  font-size: 1.6rem;
+  font-weight: 650;
+  margin: 1.5rem 0 0.25rem;
+}
+.line.allowed {
+  color: var(--allowed);
+}
+.line.needs_ok {
+  color: var(--ok);
+}
+.line.blocked {
+  color: var(--blocked);
+}
+.data {
+  display: inline-block;
+  border: 1px solid var(--ok);
+  color: var(--ok);
+  border-radius: 1rem;
+  padding: 0 0.7rem;
+  margin: 0;
+}
+.data:empty {
+  display: none;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+th,
+td {
+  text-align: left;
+  vertical-align: top;
+  padding: 0.35rem 0.5rem;
+  border-bottom: 1px solid var(--line);
+}
+td:last-child {
+  color: var(--muted);
+  word-break: break-all;
+  font-size: 0.8rem;
+}
+.credits {
+  font-size: 0.95rem;
+}
+.credits a {
+  margin-right: 0.75rem;
+}
+.receipt {
+  font-family: ui-monospace, monospace;
+  font-size: 0.8rem;
+  word-break: break-all;
+  color: var(--muted);
+}
+#status {
+  color: var(--muted);
+  min-height: 1.5rem;
+}
+footer {
+  margin-top: 3rem;
+  border-top: 1px solid var(--line);
+  padding-top: 1rem;
+  font-size: 0.9rem;
+}
