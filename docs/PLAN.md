@@ -1,9 +1,10 @@
 # Claw Guard Price Check: plan
 
-Status: M1, core with fixtures, with the owner's decisions of 7 Dec. Written 6 Dec 2026 for the draft PR "M0
-plan and scaffold for Claw Guard Price Check" (merged), brought up to date for "M1 core with fixtures"
-(merged) and for the owner's answers to the open questions (section 10). Live Coingecko recordings still wait
-for the API key (Q2).
+Status: MVP. Written 6 Dec 2026 for the draft PR "M0 plan and scaffold for Claw Guard Price Check" (merged),
+brought up to date for "M1 core with fixtures" (merged), the owner's answers to the open questions of 7 Dec
+(section 10), and the MVP (12 Dec): the CLI, the MCP server, the web page, the keyless live mode and the Pyth
+stock reference. The decisions made while building the MVP are in [DECISIONS.md](DECISIONS.md); where they
+change what this plan said, the plan points to them.
 
 - Event: Long Tail (Coingecko x Superteam), **AI Agents** track. Build window 1 to 15 Dec 2026.
 - Submission due: Tue 15 Dec 2026, 23:59:59 UTC (Wed 16 Dec, 00:59:59 CET). Results on 22 Dec.
@@ -73,8 +74,9 @@ figure.
   throwaway key read from the `SOLANA_ANCHOR_SECRET_KEY` env var. Before signing, the RPC node's genesis hash
   must be devnet's. Anything else (mainnet-beta, testnet, a local validator, an unknown or silent node) is
   refused before signing, and nothing is sent.
-- **Keys from env vars only**, never committed: `COINGECKO_API_KEY`, `JUPITER_API_KEY`,
-  `SOLANA_ANCHOR_SECRET_KEY`. `.env.example` lists names only. gitleaks runs in the pre-commit hook and in CI
+- **Keys from env vars only**, never committed: `COINGECKO_API_KEY`, `JUPITER_API_KEY`, `PYTH_API_KEY`,
+  `SOLANA_ANCHOR_SECRET_KEY` (and `SOLANA_RPC_URL`, which can carry a provider's key). `.env.example` lists
+  names only, and every entry point scrubs these values from what it prints. gitleaks runs in the pre-commit hook and in CI
   (with a self-test that proves the project rules catch these keys).
 - **Fail closed.** Missing, stale or unreadable data never yields `Allowed: within your limits`.
 - **No made-up data.** Fixture data is always labelled as such and is never shown as live. A documented
@@ -128,7 +130,11 @@ recorded fixtures and test fakes.
 | `src/quote/` | `QuoteSource` interface, Jupiter client, parser, fixture source, the caller's quote | done, tested against fixtures |
 | `src/receipts/` | canonical JSON, sha256 hash chain, append-only JSONL journal (receipts built inside the append queue), chain check | done, tested |
 | `src/chain/solana/` | base58, message codec, RPC, genesis check, signer, Memo message, anchor guard and sender | done, tested with fakes; no live anchor yet |
-| `src/cli/`, `src/mcp/`, `src/web/` | entry points | stubs whose contracts are tested; they run the check from the MVP |
+| `src/reference/` | Pyth Hermes source for the stock reference price (MVP, DECISIONS D1) | done, tested on recorded answers |
+| `src/check/resolve.ts`, `src/tokens.ts` | a token and a size into the swap to check (MVP, D4) | done, tested |
+| `src/runtime.ts` | the live and fixture runtimes (MVP, D2 and D5) | done, tested |
+| `src/app/` | one check, anchor and verify for every entry point, rendered as text or JSON (MVP) | done, tested |
+| `src/cli/`, `src/mcp/`, `src/web/` | entry points (MVP, section 8) | done, tested; the web page is also checked in a browser |
 
 Main interfaces (simplified; the code is the reference):
 
@@ -227,8 +233,9 @@ cannot leak into logs), and it is never logged or written to a receipt or fixtur
 gives Coingecko errors 10010 or 10011, which the client reports in plain words.
 
 Without a key the onchain endpoints answer 401, and a keyless `/ping` from this workspace answered 429 because
-keyless limits are per shared IP (checked 6 Dec). Live Coingecko data therefore needs a key. Until the key
-arrives, the client is tested against Coingecko's own documented examples (5.4).
+keyless limits are per shared IP (checked 6 Dec). Since the MVP, live mode runs without a key all the same:
+the public root for the stock list, the stocks and the coin entries, GeckoTerminal's public API for the
+onchain data, with backoff (DECISIONS D2).
 
 **Endpoints** (all on the Demo plan unless marked):
 
@@ -277,7 +284,7 @@ older `/swap/v1/quote` still answers as a legacy route; `quote-api.jup.ag/v6` is
 
 **Fallback.** If the keyless quote API starts to need a key or changes its answer, live mode fails closed with
 `QUOTE_UNAVAILABLE` and says why. With `PRICE_CHECK_FIXTURES=1` the gate answers from recorded quotes, and
-every output says "fixture, recorded <date>". A recorded quote is never shown as a live one. In M1 the caller
+every output says "fixture data", with the recording date in each figure's source. A recorded quote is never shown as a live one. In M1 the caller
 can also pass the exact quote the agent is about to sign; that is the most useful mode for an agent, and the
 quote is labelled "from the caller".
 
@@ -291,8 +298,8 @@ as `REQUEST_MALFORMED` (clocks drift a little, quotes do not come from the futur
 ### 5.3 Solana
 
 - Devnet RPC from `SOLANA_RPC_URL` (default `https://api.devnet.solana.com`): `getGenesisHash`,
-  `getLatestBlockhash`, `sendTransaction`, `getSignatureStatuses`, `getBalance` (to explain a missing airdrop),
-  and `simulateTransaction` before the live anchor in the MVP.
+  `getLatestBlockhash`, `sendTransaction`, `getSignatureStatuses`, `getBalance` (a key with no devnet SOL is
+  refused before signing, D7), and `getTransaction` for `verify`.
 - Genesis hashes (checked 6 Dec): devnet `EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG`, mainnet-beta
   `5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d`, testnet `4uhcVJyU9pJkvQyS88uRDiswHXSCkY3zQawwpjk2NsNY`.
 - Memo program v2: `MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr`, executable on devnet and on mainnet (checked
@@ -412,33 +419,41 @@ by the code catalogue, so a new code without its two cases does not compile.
 
 ## 8. Entry points
 
-All three call the same check. Contracts (the M0 stubs already meet the parts marked "M0"):
+All three call the same check (`src/app/price-check.ts`) and render it the same way (`src/app/render.ts`). The
+README has the run steps.
 
-**CLI** (`pnpm cli ...`, later the `claw-guard-price-check` binary):
+**CLI** (`pnpm cli ...`):
 
-- `check --in <mint> --out <mint> --amount <raw> [--slippage-bps N] [--policy FILE] [--fixtures] [--json]`
-  prints the line first, then the figures with sources, the Coingecko credit and the receipt id.
-- Exit codes: 0 Allowed, 10 Needs your OK, 20 Blocked, 2 usage error, 1 unexpected error (an agent must treat
-  1 as "not allowed"). Until the MVP wires the pipeline in, `check` answers exit 69 "not built yet" and prints
-  none of the three lines.
-- `anchor` (MVP) anchors the journal head on devnet; `verify` (MVP) checks the journal chain.
-- `--help` lists the commands (M0).
+- `check <token> --size N [--with TOKEN] [--sell]`, or `check --in <mint> --out <mint> --amount <raw>`, with
+  `[--slippage-bps N] [--quote FILE] [--policy FILE] [--fixtures] [--journal FILE] [--json]`. Prints the line
+  first, then the findings, the figures with their sources, the data credits and the receipt.
+- `anchor [--fixtures] [--journal FILE] [--rpc URL] [--json]` anchors the journal's head on devnet with the key
+  in `SOLANA_ANCHOR_SECRET_KEY` (section 7, DECISIONS D7).
+- `verify [--receipt N|HASH] [--fixtures] [--journal FILE] [--rpc URL] [--offline] [--json]` re-checks a
+  receipt: the chain, its line, and the devnet anchor that covers it.
+- Exit codes: `check` 0 allowed, 10 needs your OK, 20 blocked; `anchor` and `verify` 0 done, 1 not done; any
+  command 2 usage error, 1 unexpected error. An agent must treat anything but 0 as not allowed. The M0
+  placeholder code 69 is gone.
+- `PRICE_CHECK_FIXTURES=1`, `PRICE_CHECK_JOURNAL` and `SOLANA_RPC_URL` stand in for `--fixtures`, `--journal`
+  and `--rpc`; an option wins.
 
-**MCP tool** `price_check` (MVP: stdio server with the MCP TypeScript SDK, MIT licence):
+**MCP server** (`pnpm mcp [--fixtures] [--journal FILE] [--policy FILE] [--rpc URL]`, stdio, the MCP
+TypeScript SDK, MIT licence):
 
-- Input: `inputMint`, `outputMint`, `amount` (raw units, as a string), optional `slippageBps`, optional `quote`
-  (the caller's quote).
-- Output: text content with the line, figures and credit; structured content with `line`, `outcome`,
-  `codes`, `figures`, `receipt` and `credit`.
-- M0: the descriptor and input schema exist; the handler answers `isError: true` "not built yet" and never a
-  check line.
+- `price_check`: `token` and `size` (optional `side`, `with`), or `inputMint`, `outputMint` and a raw
+  `amount`; optional `slippageBps` and `quote` (the caller's quote). Text content with the line first;
+  structured content with `line`, `outcome`, `codes`, `findings`, `figures`, `credits`, `swap`, `data`,
+  `policyHash` and `receipt`. A check that is not allowed is an ordinary answer, not a tool error.
+- `verify_receipt`: optional `receipt` (sequence number or hash) and `offline`.
+- Its own journal, `runs/mcp-receipts.jsonl` (D6).
 
-**Web page** (MVP: `node:http`, no framework, run locally; no deploy in this PR):
+**Web page** (`pnpm web:build`, then `pnpm web [--fixtures] [--port N] [--host H]`; `node:http`, no framework):
 
-- A form (input mint, output mint, amount); the line in large type; the figures table with sources and times;
-  the Coingecko credit under the figures; the receipt id and, once anchored, a link to the devnet transaction
-  on the Solana explorer.
-- M0: `GET /` serves the page with a "not built yet" note; `POST /check` answers 501; anything else 404.
+- A form (a demo swap, or a token and a size); the line in large type; the findings; the figures table with
+  sources; the data credits under the answer and in the footer; the receipt.
+- In the browser, on the recorded demo set (works as a static, read-only deploy of `web/`), or through the API:
+  `GET /api/info`, `POST /api/check` (the MCP tool's input, the JSON of `check --json`).
+- Its own journal, `runs/web-receipts.jsonl` (D6). Anchoring stays a CLI command.
 
 ## 9. Milestones
 
@@ -446,7 +461,7 @@ All three call the same check. Contracts (the M0 stubs already meet the parts ma
 | --- | --- | --- | --- |
 | **M0** plan and scaffold (this PR) | Mon 7 Dec, 14:00 CET | this plan; tooling and CI; the three lines; receipt hash chain and journal; devnet-only anchor sender tested with fakes; Coingecko and Jupiter clients behind interfaces with fixtures; stub entry points | CI green on the draft PR |
 | **M1** core with fixtures (draft PR) | Wed 9 Dec | policy schema and defaults; every rule in section 6 with its two tests; check pipeline end to end on fixtures; caller-supplied quote; live Coingecko recordings with the key; stock-token mapping | each code has a fixture that triggers it and one that does not. Done on 6 Dec, except the live Coingecko recordings, which wait for the key (Q2) |
-| **MVP**: CLI, MCP tool, devnet anchor (draft PR) | Fri 11 Dec, 18:00 CET | working `check`, `anchor` and `verify` commands; MCP stdio server; local web page; one real devnet anchor from a throwaway key; README run steps | a judge can run it from the README: fixture mode with no key, live mode with a key |
+| **MVP**: CLI, MCP tool, devnet anchor (draft PR) | Fri 11 Dec, 18:00 CET | working `check`, `anchor` and `verify` commands; MCP stdio server; web page with a tiny API; one real devnet anchor from a throwaway key; README run steps | a judge can run it from the README: fixture mode with no key, live mode with or without a key. Built on 12 Dec, except the real devnet anchor: devnet's RPC airdrop is closed, so the throwaway key needs SOL from the web faucet first (D7) |
 | **Final** docs | Sun 13 Dec | final README; two to four screenshots or GIFs; 3-minute video script; draft answers for the submission form | ready for the owner's review |
 
 Mon 14 and Tue 15 Dec are buffer. Merging, deploying, making the repository public, recording the video and
@@ -472,7 +487,8 @@ still open.
    (`listedStockTokensExpectAuthority`, on). A token that only carries one of their symbols gets no pass.
 5. **Stock reference price.** `tokenized_market_data.current_price` is the market price of the stock tokens,
    not the exchange price of the stock. Is that the reference we want? How should weekends and closed markets
-   count?
+   count? **Decided for the MVP:** Pyth's US equity feed is the reference, Coingecko's price the cross-check,
+   with a tighter age limit while the market is open (DECISIONS D1).
 6. **Which quote to check.** **Decided 7 Dec:** the caller's quote when given (the one the agent will sign),
    else a fresh Jupiter quote.
 7. **Third-party names.** Token names and symbols come from outside and can contain any word. The gate shows
@@ -483,7 +499,8 @@ still open.
 9. **Local test validator.** Refused today. Add an explicit opt-in that still refuses mainnet and testnet?
 10. **Receipt signatures.** Sign each receipt with the anchor key, or rely on the devnet anchor of the root?
 11. **Live app link.** The submission asks for a live app or demo link (or the repo for an agent). Where should
-    the web page run, if anywhere?
+    the web page run, if anywhere? Since the MVP, `web/` deploys as a static, read-only demo that answers on
+    fixture data in the browser; where to host it is still the owner's decision.
 12. **Submission details.** One-line pitch and the team's X handles for the form.
 13. **Holder detail.** `top_holders` (named wallets) is a paid-plan endpoint. Check what the Analyst key
     includes once it arrives.
@@ -503,8 +520,8 @@ still open.
 
 ## 11. Risks
 
-- **Key arrives late:** M1's rules are tested on a test world and on Coingecko's documented examples, but the
-  demo needs live data. The key comes from the team (Q2); the access form closes on Sat 12 Dec, 23:59 UTC.
+- **Key arrives late:** since the MVP, live mode runs without a key (DECISIONS D2), and the demo set was
+  recorded live and keyless; a key raises the rate limit and reaches Coingecko's own API.
 - **Jupiter keyless limit** (30 a minute): enough for a demo; `JUPITER_API_KEY` raises it.
 - **Long-tail tokens trade rarely:** a price can be old. `PRICE_STALE` blocks instead of trusting it.
 - **A crowded idea:** "price check for agent trades" is one of the track's own example ideas. What sets this
@@ -513,7 +530,8 @@ still open.
 
 ## 12. README drafts
 
-These sections go into the README in the final milestone, updated to what was built.
+These were the drafts; the README now has both sections, rewritten to what the MVP does (the keyless path,
+GeckoTerminal, the coin entries, Pyth). The README is the reference.
 
 ### How Coingecko API is used
 
