@@ -13,6 +13,14 @@ export interface TopPool {
   readonly reserveUsd: string | undefined;
   /** ISO time the pool was created. */
   readonly createdAt: string | undefined;
+  /** Trades (buys and sells) in the windows the answer reports, shortest first; empty when it reports none. */
+  readonly trades: readonly TradeCount[];
+}
+
+/** The trades of a pool in the last `minutes` before the answer was fetched. */
+export interface TradeCount {
+  readonly minutes: number;
+  readonly count: number;
 }
 
 /** From /onchain/networks/{network}/tokens/multi/{addresses}?include=top_pools. */
@@ -103,6 +111,8 @@ export interface CoingeckoSource {
   stocks(): Promise<Sourced<readonly RwaListItem[]>>;
   /** A coin's entry, for its Solana mint. */
   coin(id: string): Promise<Sourced<CoinEntry>>;
+  /** The pools that trade a token, most active first: for its trade counts when no last trade time is given. */
+  pools(network: Network, address: string): Promise<Sourced<readonly TopPool[]>>;
 }
 
 export class CoingeckoError extends Error {

@@ -3,9 +3,12 @@
 // key, and are credited to GeckoTerminal as Coingecko's attribution guide asks. The stock list, the stocks and
 // the coin entries stay on Coingecko's keyless root. Both keyless services are shared per IP, so the client
 // backs off: on a 429 or a full window it waits and tries again a few times, within a bounded wait.
+import { join } from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
 import { coingeckoClient, coingeckoConfig, MAX_BACKOFF_WAIT_MS } from '../src/coingecko/client.js';
+import { fixtureCoingeckoSource } from '../src/coingecko/fixture-source.js';
 import {
   coinPath,
   GECKOTERMINAL_ROOT,
@@ -14,6 +17,7 @@ import {
   tokenInfoPath,
   tokensPath,
 } from '../src/coingecko/requests.js';
+import { loadFixtures } from '../src/fixtures/envelope.js';
 import { COINGECKO_CREDIT, GECKOTERMINAL_CREDIT } from '../src/sourced.js';
 
 const TSLAX = 'XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB';
@@ -219,5 +223,78 @@ describe('keyless client', () => {
     await expect(client.stocks()).rejects.toMatchObject({ status: 429, retryAfterSec: 3 });
     expect(h.slept).toEqual([]);
     expect(h.headers[0]?.['x-cg-demo-api-key']).toBe(key);
+  });
+});
+
+describe("a token's pools", () => {
+  const POOLS = {
+    data: [
+      {
+        id: 'solana_p',
+        type: 'pool',
+        attributes: { address: USDC, name: 'TSLAx / USDC', transactions: { h1: { buys: 1, sells: 0 } } },
+      },
+    ],
+  };
+
+  it('keyless: from GeckoTerminal, kept 30 s, credited to GeckoTerminal', async () => {
+    const url = `${GECKOTERMINAL_ROOT}/networks/solana/tokens/${TSLAX}/pools`;
+    const h = harness({ [url]: [{ body: POOLS }, { body: POOLS }] });
+    const client = coingeckoClient({
+      config: coingeckoConfig({}),
+      fetchFn: h.fetchFn,
+      now: h.now,
+      sleep: h.sleep,
+    });
+    const got = await client.pools('solana', TSLAX);
+    expect(got.value[0]?.trades).toEqual([{ minutes: 60, count: 1 }]);
+    expect(got.provenance).toMatchObject({
+      provider: 'geckoterminal',
+      endpoint: `/networks/solana/tokens/${TSLAX}/pools`,
+    });
+    expect(got.credit).toEqual(GECKOTERMINAL_CREDIT);
+    h.advance(29_999);
+    expect((await client.pools('solana', TSLAX)).provenance.mode).toBe('cache');
+    h.advance(1);
+    expect((await client.pools('solana', TSLAX)).provenance.mode).toBe('live');
+    expect(h.urls).toEqual([url, url]);
+  });
+
+  it('with a key: from the Coingecko onchain API', async () => {
+    const keyed = coingeckoConfig({ COINGECKO_API_KEY: ['a', 'stand', 'in', 'key'].join('-') });
+    const url = `${PUBLIC_ROOT}/onchain/networks/solana/tokens/${TSLAX}/pools`;
+    const h = harness({ [url]: [{ body: POOLS }] });
+    const got = await coingeckoClient({ config: keyed, fetchFn: h.fetchFn, now: h.now }).pools(
+      'solana',
+      TSLAX,
+    );
+    expect(got.credit).toEqual(COINGECKO_CREDIT);
+  });
+});
+
+describe('fixture source with GeckoTerminal recordings', () => {
+  it('answers an onchain request from a GeckoTerminal fixture, labelled and credited as GeckoTerminal', async () => {
+    const demo = join(import.meta.dirname, '..', 'fixtures', 'demo');
+    const fixtures = [
+      ...(await loadFixtures(demo, 'coingecko')),
+      ...(await loadFixtures(demo, 'geckoterminal')),
+    ];
+    const source = fixtureCoingeckoSource(fixtures);
+    const got = await source.tokens('solana', [TSLAX, USDC]);
+    expect(got.value.map((t) => t.symbol)).toEqual(['TSLAx', 'USDC']);
+    expect(got.provenance).toMatchObject({
+      provider: 'geckoterminal',
+      endpoint: geckoterminalPath(tokensPath('solana', [TSLAX, USDC])),
+      mode: 'fixture',
+      fixture: { origin: 'live-recording', source: GECKOTERMINAL_ROOT },
+    });
+    expect(got.provenance.fixture?.label).toMatch(
+      /^fixture: live recording from api\.geckoterminal\.com, 2026-12-1\d$/,
+    );
+    expect(got.credit).toEqual(GECKOTERMINAL_CREDIT);
+    expect((await source.coin('tesla-xstock')).credit).toEqual(COINGECKO_CREDIT);
+    await expect(source.pools('solana', USDC)).rejects.toThrow(
+      /no fixture for GET \/onchain\/networks\/solana\/tokens\/.+\/pools/,
+    );
   });
 });

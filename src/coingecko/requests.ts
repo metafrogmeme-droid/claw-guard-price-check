@@ -40,6 +40,13 @@ export function tokenInfoPath(network: Network, address: string): string {
   return `/onchain/networks/${network}/tokens/${address}/info`;
 }
 
+/** Path for the pools that trade a token, most active first. Throws CoingeckoError on a malformed address. */
+export function poolsPath(network: Network, address: string): string {
+  checkNetwork(network);
+  checkAddress(address);
+  return `/onchain/networks/${network}/tokens/${address}/pools`;
+}
+
 /** Path and query for the list of stocks among the real-world assets. */
 export const STOCKS_PATH = '/rwas/list?asset_type=stock';
 

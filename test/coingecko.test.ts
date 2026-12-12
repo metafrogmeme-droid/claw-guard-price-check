@@ -7,8 +7,14 @@ import { describe, expect, it } from 'vitest';
 
 import { coingeckoClient, coingeckoConfig, DEFAULT_TTL_MS } from '../src/coingecko/client.js';
 import { fixtureCoingeckoSource } from '../src/coingecko/fixture-source.js';
-import { parseRwa, parseTokenInfo, parseTokensMulti } from '../src/coingecko/parse.js';
-import { MAX_TOKENS_PER_CALL, rwaPath, tokenInfoPath, tokensPath } from '../src/coingecko/requests.js';
+import { parsePools, parseRwa, parseTokenInfo, parseTokensMulti } from '../src/coingecko/parse.js';
+import {
+  MAX_TOKENS_PER_CALL,
+  poolsPath,
+  rwaPath,
+  tokenInfoPath,
+  tokensPath,
+} from '../src/coingecko/requests.js';
 import { CoingeckoError, type Network } from '../src/coingecko/types.js';
 import { loadFixtures, parseFixture, type Fixture } from '../src/fixtures/envelope.js';
 import { COINGECKO_CREDIT } from '../src/sourced.js';
@@ -107,6 +113,14 @@ describe('Coingecko parsers', () => {
             dex: 'pumpswap',
             reserveUsd: '376118.441',
             createdAt: '2025-11-03T20:41:29Z',
+            trades: [
+              { minutes: 5, count: 1 },
+              { minutes: 15, count: 2 },
+              { minutes: 30, count: 3 },
+              { minutes: 60, count: 13 },
+              { minutes: 360, count: 186 },
+              { minutes: 1440, count: 1466 },
+            ],
           },
         ],
       },
@@ -129,6 +143,7 @@ describe('Coingecko parsers', () => {
             dex: 'pump-fun',
             reserveUsd: '5361.0996',
             createdAt: '2025-10-03T14:42:39Z',
+            trades: [5, 15, 30, 60, 360, 1440].map((minutes) => ({ minutes, count: 0 })),
           },
         ],
       },
@@ -172,6 +187,72 @@ describe('Coingecko parsers', () => {
       lastTradeAt: '2026-09-30T01:22:46.000Z',
       priceUsd: undefined,
     });
+  });
+
+  it('count buys and sells per window, and skip a window they cannot read', () => {
+    const pool = (transactions: unknown): unknown => ({
+      data: [
+        {
+          id: `solana_${WOJAK}`,
+          type: 'token',
+          attributes: { address: WOJAK, name: 'W', symbol: 'W', decimals: 6 },
+          relationships: { top_pools: { data: [{ id: 'solana_p' }] } },
+        },
+      ],
+      included: [{ id: 'solana_p', type: 'pool', attributes: { address: SORACAT, transactions } }],
+    });
+    const trades = (transactions: unknown): unknown =>
+      parseTokensMulti(pool(transactions), 'solana')[0]?.topPools[0]?.trades;
+    expect(
+      trades({
+        h24: { buys: 2, sells: 3 },
+        m5: { buys: 1 },
+        m15: { buys: -1, sells: 0 },
+        m30: { buys: 1.5, sells: 0 },
+        h1: 'many',
+        d7: { buys: 9, sells: 9 },
+      }),
+    ).toEqual([
+      { minutes: 5, count: 1 },
+      { minutes: 1440, count: 5 },
+    ]);
+    expect(trades(undefined)).toEqual([]);
+  });
+
+  it("read a token's pools list, and refuse one that is not a list of pools", () => {
+    const answer = {
+      data: [
+        {
+          id: 'solana_p',
+          type: 'pool',
+          attributes: {
+            address: SORACAT,
+            name: 'W / SOL',
+            reserve_in_usd: '12.5',
+            pool_created_at: '2026-01-01T00:00:00Z',
+            transactions: { m5: { buys: 0, sells: 0 }, h1: { buys: 1, sells: 1 } },
+          },
+          relationships: { dex: { data: { id: 'raydium', type: 'dex' } } },
+        },
+        { id: 'solana_q', type: 'token', attributes: { address: WOJAK } },
+      ],
+    };
+    expect(parsePools(answer)).toEqual([
+      {
+        address: SORACAT,
+        name: 'W / SOL',
+        dex: 'raydium',
+        reserveUsd: '12.5',
+        createdAt: '2026-01-01T00:00:00Z',
+        trades: [
+          { minutes: 5, count: 0 },
+          { minutes: 60, count: 2 },
+        ],
+      },
+    ]);
+    for (const body of [null, {}, { data: {} }]) expect(() => parsePools(body)).toThrow(CoingeckoError);
+    expect(poolsPath('solana', WOJAK)).toBe(`/onchain/networks/solana/tokens/${WOJAK}/pools`);
+    expect(() => poolsPath('solana', 'nope')).toThrow(CoingeckoError);
   });
 
   it('refuse a tokens/multi answer without a data list, or with a token they cannot place', () => {
@@ -359,7 +440,13 @@ describe('Coingecko client', () => {
     await client.rwa('gold');
     t += DEFAULT_TTL_MS.rwa;
     expect((await client.rwa('gold')).provenance.mode).toBe('live');
-    expect(DEFAULT_TTL_MS).toEqual({ tokens: 30_000, tokenInfo: 600_000, rwa: 60_000, coin: 21_600_000 });
+    expect(DEFAULT_TTL_MS).toEqual({
+      tokens: 30_000,
+      tokenInfo: 600_000,
+      rwa: 60_000,
+      coin: 21_600_000,
+      pools: 30_000,
+    });
   });
 
   it('takes other lifetimes, and does not keep an error', async () => {

@@ -20,11 +20,19 @@ import {
   type JsonAnswer,
 } from '../http.js';
 import { COINGECKO_CREDIT, GECKOTERMINAL_CREDIT, type Credit, type Sourced } from '../sourced.js';
-import { parseCoin, parseRwa, parseStockList, parseTokenInfo, parseTokensAnswer } from './parse.js';
+import {
+  parseCoin,
+  parsePools,
+  parseRwa,
+  parseStockList,
+  parseTokenInfo,
+  parseTokensAnswer,
+} from './parse.js';
 import {
   coinPath,
   GECKOTERMINAL_ROOT,
   geckoterminalPath,
+  poolsPath,
   rwaPath,
   STOCKS_PATH,
   tokenInfoPath,
@@ -122,6 +130,7 @@ export const DEFAULT_TTL_MS = {
   tokenInfo: 600_000,
   rwa: 60_000,
   coin: 6 * 3_600_000,
+  pools: 30_000,
 } as const;
 /** Cache lifetime of the stock list, ms: the stocks Coingecko tracks change rarely. */
 export const STOCKS_TTL_MS = 6 * 60 * 60 * 1000;
@@ -292,5 +301,6 @@ export function coingeckoClient(o: CoingeckoClientOptions): CoingeckoSource {
     rwa: (id) => get('rwa', () => rwaPath(id), parseRwa),
     stocks: () => get('stocks', () => STOCKS_PATH, parseStockList),
     coin: (id) => get('coin', () => coinPath(id), parseCoin),
+    pools: (network, address) => get('pools', () => poolsPath(network, address), parsePools, onchain),
   };
 }
