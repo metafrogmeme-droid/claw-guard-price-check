@@ -112,7 +112,7 @@ export function checkQuote(quote: Sourced<SwapQuote>, policy: Policy, now: Date,
   const age = now.getTime() - at;
   report.own(
     'quote age',
-    seconds(age),
+    age < 0 ? `0 s (dated ${seconds(-age)} after the gate's clock)` : seconds(age),
     `the quote time ${quote.provenance.fetchedAt} against the gate's clock at ${now.toISOString()}`,
   );
   if (age > policy.quoteMaxAgeSeconds * 1000) {

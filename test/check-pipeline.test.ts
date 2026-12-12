@@ -368,7 +368,10 @@ describe("the caller's quote", () => {
   });
 
   it('may come from a clock up to 5 s ahead, but not from the future beyond that', async () => {
-    expect((await check(world(), quoted('2026-12-06T13:40:05.000Z'))).line).toBe(ALLOWED_LINE);
+    const drift = await check(world(), quoted('2026-12-06T13:40:05.000Z'));
+    expect(drift.line).toBe(ALLOWED_LINE);
+    // an age below zero is shown as what it is: a quote dated after the gate's clock
+    expect(figure(drift, 'quote age').value).toBe("0 s (dated 5 s after the gate's clock)");
     const ahead = await check(world(), quoted('2026-12-06T13:40:05.001Z'));
     expect(ahead.codes).toEqual(['REQUEST_MALFORMED']);
     expect(ahead.findings[0]?.reason).toMatch(/future/);
