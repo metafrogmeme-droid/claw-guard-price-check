@@ -2,13 +2,13 @@
 // re-checks a receipt and its devnet anchor. Their descriptors and input schemas are fixed and tested. A tool
 // answers with text (the line first) and the same answer as structured content. Input that does not fit the
 // schema, or an error inside a tool, is an error result: never one of the three lines, and never a key.
-import { InputError, priceCheck, type SwapInput } from '../app/price-check.js';
+import { MINT_PATTERN, priceCheckInput } from '../app/input.js';
+import { InputError, priceCheck } from '../app/price-check.js';
 import { checkJson, checkText, verifyJson, verifyText } from '../app/render.js';
 import { verifyReceipt, type DevnetReader } from '../app/verify-receipt.js';
 import { ANCHOR_KEY_ENV } from '../chain/solana/key-env.js';
 import type { Policy } from '../check/policy.js';
 import { brief, errorText, record, scrub } from '../http.js';
-import { isSlippageBps } from '../quote/request.js';
 import { readJournal, type Journal } from '../receipts/journal.js';
 import { PYTH_KEY_ENV } from '../reference/pyth.js';
 import type { Runtime } from '../runtime.js';
@@ -44,10 +44,7 @@ export interface ToolContext {
   readonly env: Readonly<Record<string, string | undefined>>;
 }
 
-const MINT_PATTERN = '^[1-9A-HJ-NP-Za-km-z]{32,44}$';
 const MINT = { type: 'string', pattern: MINT_PATTERN } as const;
-const SIZE = /^\d{1,30}(\.\d{1,30})?$/;
-const AMOUNT = /^[1-9][0-9]{0,19}$/;
 
 export const PRICE_CHECK_TOOL: ToolDescriptor = {
   name: 'price_check',
@@ -121,60 +118,6 @@ export const VERIFY_RECEIPT_TOOL: ToolDescriptor = {
   },
 };
 
-const TOKEN_FIELDS = ['token', 'size', 'side', 'with'];
-const MINT_FIELDS = ['inputMint', 'outputMint', 'amount'];
-
-/** The swap the arguments of price_check describe, or what does not fit the input schema. */
-export function priceCheckInput(args: unknown): SwapInput | string {
-  const a = record(args);
-  if (a === undefined) return 'the arguments are not an object';
-  const extra = Object.keys(a).find((k) => !(k in PRICE_CHECK_TOOL.inputSchema.properties));
-  if (extra !== undefined) return `unknown field ${brief(extra, 40)}`;
-  const { slippageBps, quote } = a;
-  if (slippageBps !== undefined && !isSlippageBps(slippageBps)) {
-    return 'slippageBps is not a whole number of basis points from 0 to 10000';
-  }
-  if (quote !== undefined && record(quote) === undefined) return 'quote is not an object';
-  const extras = {
-    ...(slippageBps === undefined ? {} : { slippageBps }),
-    ...(quote === undefined ? {} : { quote }),
-  };
-  const byToken = TOKEN_FIELDS.some((k) => k in a);
-  const byMints = MINT_FIELDS.some((k) => k in a);
-  if (byToken === byMints) return 'give token and size, or inputMint, outputMint and amount';
-  if (byToken) {
-    const { token, size, side, with: other } = a;
-    if (typeof token !== 'string' || token.trim() === '' || token.length > 100)
-      return 'token is required, as text';
-    if (typeof size !== 'string' || !SIZE.test(size))
-      return 'size is required, as digits with an optional fraction';
-    if (side !== undefined && side !== 'buy' && side !== 'sell') return 'side is buy or sell';
-    if (other !== undefined && (typeof other !== 'string' || other.length > 100))
-      return 'with is a token, as text';
-    return {
-      token,
-      size,
-      ...(side === undefined ? {} : { side }),
-      ...(other === undefined ? {} : { with: other }),
-      ...extras,
-    };
-  }
-  const { inputMint, outputMint, amount } = a;
-  const mint = new RegExp(MINT_PATTERN);
-  if (
-    typeof inputMint !== 'string' ||
-    typeof outputMint !== 'string' ||
-    !mint.test(inputMint) ||
-    !mint.test(outputMint)
-  ) {
-    return 'inputMint and outputMint are required, as mint addresses';
-  }
-  if (typeof amount !== 'string' || !AMOUNT.test(amount)) {
-    return 'amount is required, as a string of digits above 0 (raw units)';
-  }
-  return { inputMint, outputMint, amount: BigInt(amount), ...extras };
-}
-
 const KEYS: readonly string[] = ['COINGECKO_API_KEY', 'JUPITER_API_KEY', PYTH_KEY_ENV, ANCHOR_KEY_ENV];
 
 function failed(text: string, ctx: ToolContext): ToolResult {
@@ -226,3 +169,5 @@ export async function handleVerifyReceipt(args: unknown, ctx: ToolContext): Prom
     return failed(`the receipt could not be verified: ${errorText(e)}`, ctx);
   }
 }
+
+export { priceCheckInput } from '../app/input.js';

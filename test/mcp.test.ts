@@ -26,6 +26,7 @@ import { PRICE_CHECK_TOOL, priceCheckInput, VERIFY_RECEIPT_TOOL } from '../src/m
 import { Journal } from '../src/receipts/journal.js';
 import { DEMO_FIXTURES, FIXTURE_DATA, fixtureRuntime, loadDemoFixtures } from '../src/runtime.js';
 import { WSOL_MINT } from '../src/tokens.js';
+import { INPUT_FIELDS } from '../src/app/input.js';
 import { fakeDevnet, throwawayKey, type FakeDevnet } from './fixtures/solana/devnet.js';
 
 const tempPath = async (): Promise<string> =>
@@ -98,6 +99,7 @@ describe('tool descriptors', () => {
       'token',
       'with',
     ]);
+    expect(Object.keys(schema.properties).sort()).toEqual([...INPUT_FIELDS].sort());
     expect(schema.properties['inputMint']).toMatchObject({
       type: 'string',
       pattern: '^[1-9A-HJ-NP-Za-km-z]{32,44}$',
