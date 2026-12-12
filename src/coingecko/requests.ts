@@ -49,3 +49,23 @@ export function rwaPath(id: string): string {
     throw new CoingeckoError(`not a Coingecko asset id: ${brief(id)}`);
   return `/rwas/${id}?tokens=true&tokenized_market_data=true`;
 }
+
+/** Path and query for a coin's entry with its platforms (contract addresses and decimals) and nothing else. */
+export function coinPath(id: string): string {
+  if (id.length > MAX_ASSET_ID || !ASSET_ID.test(id))
+    throw new CoingeckoError(`not a Coingecko id: ${brief(id)}`);
+  return `/coins/${id}?localization=false&tickers=false&market_data=false&community_data=false&developer_data=false&sparkline=false`;
+}
+
+/**
+ * GeckoTerminal's public API: Coingecko's onchain data without a key. Keyless live mode sends the onchain
+ * requests there, because Coingecko's keyless root refuses its /onchain endpoints (HTTP 401).
+ */
+export const GECKOTERMINAL_ROOT = 'https://api.geckoterminal.com/api/v2';
+const ONCHAIN = '/onchain/';
+
+/** The same onchain request on GeckoTerminal's public API: the path without its /onchain prefix. */
+export function geckoterminalPath(path: string): string {
+  if (!path.startsWith(ONCHAIN)) throw new CoingeckoError(`not an onchain request: ${brief(path)}`);
+  return path.slice(ONCHAIN.length - 1);
+}
