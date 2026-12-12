@@ -62,8 +62,11 @@ require, the client pattern of the earlier `001` project is used as a concept on
 
 ## Dependencies
 
-Development dependencies only so far. `scripts/license-check.mjs` runs in CI and fails on any installed
-package under a GPL, AGPL or LGPL licence, or one that declares no licence.
+One runtime dependency: `@modelcontextprotocol/sdk` 1.32.2 (MIT), the official MCP TypeScript SDK, for the stdio server.
+Only its low-level server, its stdio transport and its request schemas are used; its HTTP transports are not.
+Its own dependencies are under MIT, ISC or BSD licences. Everything else is a development dependency.
+`scripts/license-check.mjs` runs in CI and fails on any installed package under a GPL, AGPL or LGPL licence,
+or one that declares no licence.
 
 ## MIT licence of claw-guard-perps-public
 

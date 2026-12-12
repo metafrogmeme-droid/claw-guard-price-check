@@ -34,6 +34,10 @@
     "gitleaks:selftest": "bash scripts/gitleaks-selftest.sh",
     "fixtures:record": "tsx scripts/record-fixtures.ts",
     "cli": "tsx src/cli/main.ts",
+    "mcp": "tsx src/mcp/main.ts",
     "web": "tsx src/web/server.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2"
   }
 }
