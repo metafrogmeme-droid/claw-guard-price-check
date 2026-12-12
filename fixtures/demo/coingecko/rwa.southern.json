@@ -4,7 +4,7 @@
     "origin": "live-recording",
     "source": "https://api.coingecko.com/api/v3",
     "request": "GET /rwas/southern?tokens=true&tokenized_market_data=true",
-    "recordedAt": "2026-12-12T17:25:44.026Z",
+    "recordedAt": "2026-12-12T17:46:30.517Z",
     "note": "The real-world asset southern with its tokens and their market price. Keyless."
   },
   "body": {

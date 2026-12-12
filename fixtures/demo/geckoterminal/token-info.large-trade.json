@@ -4,7 +4,7 @@
     "origin": "live-recording",
     "source": "https://api.geckoterminal.com/api/v2",
     "request": "GET /networks/solana/tokens/So11111111111111111111111111111111111111112/info",
-    "recordedAt": "2026-12-12T17:25:39.863Z",
+    "recordedAt": "2026-12-12T17:46:26.364Z",
     "note": "Holders and security flags of the token bought (scenario large-trade). Keyless."
   },
   "body": {
@@ -45,14 +45,14 @@
         "categories": [],
         "gt_category_ids": [],
         "holders": {
-          "count": 3925153,
+          "count": 3925201,
           "distribution_percentage": {
-            "top_10": "59.5986",
-            "11_20": "4.5189",
-            "21_40": "3.7717",
-            "rest": "32.1108"
+            "top_10": "59.7488",
+            "11_20": "4.5317",
+            "21_40": "3.781",
+            "rest": "31.9385"
           },
-          "last_updated": "2026-12-12T17:21:44Z"
+          "last_updated": "2026-12-12T17:36:47Z"
         },
         "mint_authority": "no",
         "freeze_authority": "no",

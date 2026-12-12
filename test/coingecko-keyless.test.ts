@@ -293,7 +293,7 @@ describe('fixture source with GeckoTerminal recordings', () => {
     );
     expect(got.credit).toEqual(GECKOTERMINAL_CREDIT);
     expect((await source.coin('tesla-xstock')).credit).toEqual(COINGECKO_CREDIT);
-    await expect(source.pools('solana', USDC)).rejects.toThrow(
+    await expect(source.pools('solana', TSLAX)).rejects.toThrow(
       /no fixture for GET \/onchain\/networks\/solana\/tokens\/.+\/pools/,
     );
   });

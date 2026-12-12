@@ -12,23 +12,28 @@
 //   and keyless, recorded together into fixtures/demo: Coingecko's public API (stocks, coin entries), the same
 //   onchain data from GeckoTerminal's public API, Pyth Hermes (stock reference) and Jupiter. For each scenario
 //   the quote is recorded last, so a fixture check, whose clock is set just after the quote, sees every other
-//   answer as already there. A long list answer that carries words the copy-lint refuses is kept as a live
+//   answer as already there. A token's pools list is recorded when its top pools show no trade recent enough
+//   for the default policy, as a check then reads it. A long list answer that carries words the copy-lint refuses is kept as a live
 //   excerpt: those entries are left out, and the note says so.
 //
 // Every request here is a read. Nothing is signed and nothing is sent to a chain.
 //
 // Names on the command line pick what to record, so one new fixture does not re-record the others: a provider
-// (`pnpm fixtures:record coingecko`), a file (`pnpm fixtures:record coingecko/rwas-list.example.json`) or the
-// demo set (`pnpm fixtures:record demo`). Without a name, everything is recorded.
+// (`pnpm fixtures:record coingecko`), a file (`pnpm fixtures:record coingecko/rwas-list.example.json`), the
+// demo set (`pnpm fixtures:record demo`) or one demo scenario (`pnpm fixtures:record demo/large-trade`).
+// Without a name, everything is recorded.
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
+import { DEFAULT_POLICY } from '../src/check/policy.js';
+import { needsPoolList } from '../src/check/rules.js';
 import { stockFor, tokensWithSymbol } from '../src/check/stock.js';
 import { parseCoin, parseRwa, parseStockList, parseTokensMulti } from '../src/coingecko/parse.js';
 import {
   coinPath,
   GECKOTERMINAL_ROOT,
   geckoterminalPath,
+  poolsPath,
   rwaPath,
   STOCKS_PATH,
   tokenInfoPath,
@@ -261,26 +266,32 @@ async function saveDemo(
 
 /** The demo set: every answer the demo scenarios read, keyless and live. */
 async function demo(): Promise<void> {
-  if (!wanted('demo')) return;
+  const only = picked.filter((p) => p.startsWith('demo/')).map((p) => p.slice('demo/'.length));
+  if (!wanted('demo') && only.length === 0) return;
+  const scenarios = only.length === 0 ? SCENARIOS : SCENARIOS.filter((s) => only.includes(s.name));
+  if (only.length > 0 && scenarios.length !== only.length) {
+    throw new Error(`unknown scenario among ${only.join(', ')}`);
+  }
   const keyless = 'Keyless.';
   const list = (await getLive(COINGECKO_PUBLIC, STOCKS_PATH, 0)) as unknown[];
   const kept = list.filter((item) => !REFUSED.test(JSON.stringify(item)));
   const left = list.filter((item) => REFUSED.test(JSON.stringify(item)));
   const leftStocks = parseStockList(left);
-  await saveDemo(
-    'coingecko/rwas-list.json',
-    'coingecko',
-    COINGECKO_PUBLIC,
-    STOCKS_PATH,
-    kept,
-    left.length === 0
-      ? `The stocks Coingecko lists as real-world assets. ${keyless} All ${String(list.length)} entries, as Coingecko sent them.`
-      : `The stocks Coingecko lists as real-world assets. ${keyless} A live excerpt: ${String(left.length)} of ${String(list.length)} entries are left out because their names carry a word this repository's copy-lint refuses; none of them is a stock any demo token's symbol could belong to. Every entry kept is as Coingecko sent it.`,
-    left.length === 0 ? 'live-recording' : 'live-excerpt',
-  );
+  if (only.length === 0)
+    await saveDemo(
+      'coingecko/rwas-list.json',
+      'coingecko',
+      COINGECKO_PUBLIC,
+      STOCKS_PATH,
+      kept,
+      left.length === 0
+        ? `The stocks Coingecko lists as real-world assets. ${keyless} All ${String(list.length)} entries, as Coingecko sent them.`
+        : `The stocks Coingecko lists as real-world assets. ${keyless} A live excerpt: ${String(left.length)} of ${String(list.length)} entries are left out because their names carry a word this repository's copy-lint refuses; none of them is a stock any demo token's symbol could belong to. Every entry kept is as Coingecko sent it.`,
+      left.length === 0 ? 'live-recording' : 'live-excerpt',
+    );
   const stocks = parseStockList(kept);
   const assets = new Set<string>();
-  for (const scenario of SCENARIOS) {
+  for (const scenario of scenarios) {
     const pay = knownToken('USDC');
     if (pay === undefined) throw new Error('USDC is not a known token');
     let mint = knownToken(scenario.token)?.mint;
@@ -308,6 +319,33 @@ async function demo(): Promise<void> {
       multi,
       `Market data of the token bought and USDC (scenario ${scenario.name}). ${keyless}`,
     );
+    const multiAt = new Date().toISOString();
+    const markets = parseTokensMulti(multi, 'solana');
+    const sourced = {
+      value: markets,
+      provenance: {
+        provider: 'geckoterminal' as const,
+        endpoint: multiPath,
+        fetchedAt: multiAt,
+        mode: 'live' as const,
+      },
+    };
+    // a check runs on the clock of the quote, recorded within a minute or so
+    const checkAt = new Date(Date.now() + 120_000);
+    for (const address of [mint, pay.mint]) {
+      const market = markets.find((t) => t.address === address);
+      if (!needsPoolList(market, sourced, DEFAULT_POLICY, checkAt)) continue;
+      const poolsAt = geckoterminalPath(poolsPath('solana', address));
+      const pools = await getLive(GECKOTERMINAL_ROOT, poolsAt, 7_000);
+      await saveDemo(
+        `geckoterminal/pools.${scenario.name}.${address === mint ? 'bought' : 'sold'}.json`,
+        'geckoterminal',
+        GECKOTERMINAL_ROOT,
+        poolsAt,
+        pools,
+        `The pools that trade ${address} (scenario ${scenario.name}): its top pools show no recent trade. ${keyless}`,
+      );
+    }
     const infoPath = geckoterminalPath(tokenInfoPath('solana', mint));
     const info = await getLive(GECKOTERMINAL_ROOT, infoPath, 7_000);
     await saveDemo(
@@ -318,7 +356,7 @@ async function demo(): Promise<void> {
       info,
       `Holders and security flags of the token bought (scenario ${scenario.name}). ${keyless}`,
     );
-    const symbol = parseTokensMulti(multi, 'solana').find((t) => t.address === mint)?.symbol ?? '';
+    const symbol = markets.find((t) => t.address === mint)?.symbol ?? '';
     const stock: RwaListItem | undefined = stockFor(symbol, stocks);
     if (stockFor(symbol, leftStocks) !== undefined && stock === undefined) {
       throw new Error(`${symbol} could belong to a stock the excerpt leaves out`);
@@ -389,7 +427,7 @@ async function pyth(ticker: string): Promise<void> {
   }
 }
 
-if (picked.length === 0 || !picked.every((p) => p === 'demo')) {
+if (picked.length === 0 || !picked.every((p) => p === 'demo' || p.startsWith('demo/'))) {
   await jupiter();
   await solana();
   await coingeckoExamples();
