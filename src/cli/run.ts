@@ -1,132 +1,99 @@
-// The CLI. Its commands and exit codes are fixed and tested. The check itself is built (src/check/pipeline.ts,
-// M1); the CLI runs it from the MVP. Until then `check` says it is not built yet, without printing any of the
-// three check lines.
-import { requestProblem } from '../quote/request.js';
+// The CLI: check, anchor and verify. Its commands and exit codes are fixed and tested. Keys come from the
+// environment only, and no output ever holds one: an unexpected error is printed with every key scrubbed.
+import { InputError } from '../app/price-check.js';
+import { ANCHOR_KEY_ENV } from '../chain/solana/key-env.js';
+import { errorText, scrub } from '../http.js';
+import { PYTH_KEY_ENV } from '../reference/pyth.js';
+import { FIXTURE_DATA } from '../runtime.js';
+import { anchorCommand } from './anchor.js';
+import { checkCommand } from './check.js';
+import { DEFAULT_DEPS, DEVNET_RPC, EXIT, UsageError, type CliIo } from './io.js';
+import { verifyCommand } from './verify.js';
 
-/** Exit codes. An agent must treat anything but 0 as "not allowed". */
-export const EXIT = {
-  allowed: 0,
-  error: 1,
-  usage: 2,
-  needsOk: 10,
-  blocked: 20,
-  notBuilt: 69,
-} as const;
-
-export interface CliIo {
-  readonly out: (line: string) => void;
-  readonly err: (line: string) => void;
-  readonly env: Readonly<Record<string, string | undefined>>;
-}
+export { DEVNET_RPC, EXIT, type CliDeps, type CliIo } from './io.js';
 
 export const USAGE = `Usage: claw-guard-price-check <command> [options]
 
-Before an agent signs a Solana swap, compare its quote with Coingecko data and answer with one line.
+Before an agent signs a Solana swap: price the token from live Coingecko data and the Jupiter quote, compare it
+with a reference price, apply your limits, and answer with one line. Every check writes a hash-chained receipt.
 
 Commands:
-  check --in <mint> --out <mint> --amount <raw> [--slippage-bps N] [--policy FILE] [--fixtures] [--json]
-            check one swap (MVP)
-  anchor    anchor the head of the receipt journal on Solana devnet (MVP)
-  verify    check the hash chain of the receipt journal (MVP)
-  help      print this text (also --help or -h)
+  check <token> --size N      check buying <token> with N USDC (or selling N <token> with --sell)
+  check --in <mint> --out <mint> --amount <raw>
+                              check one swap given as two mints and a raw amount
+  anchor                      write the hash of the receipt journal's head to Solana devnet, in a memo
+  verify                      re-check a receipt: the hash chain, its line, and its anchor on devnet
+  help                        print this text (also --help or -h)
 
 Options of check:
+  <token>             a Coingecko id (tesla-xstock), a Solana mint, or USDC, USDT or SOL
+  --size N            whole units of what is paid: USDC (or the --with token) when buying, <token> when selling
+  --with <token>      the other token of the swap; USDC by default
+  --sell              sell <token> instead of buying it
   --in <mint>         mint of the token the swap sells
   --out <mint>        mint of the token the swap buys
   --amount <raw>      amount sold, in raw units of the input token (its smallest unit)
-  --slippage-bps N    slippage to ask the quote for, 0 to 10000 basis points
-  --policy FILE       the owner's limits, a JSON file like docs/policy.example.json
-  --fixtures          answer from the recorded fixtures; every figure is then labelled as a fixture
+  --slippage-bps N    slippage to ask the quote for, 0 to 10000 basis points; 50 by default
+  --quote FILE        the Jupiter quote you are about to sign (JSON with quotedAt), instead of fetching one
+  --policy FILE       your limits, a JSON file like docs/policy.example.json
+  --fixtures          answer from the recorded demo set, with no key and no network; every answer then
+                      says "${FIXTURE_DATA}"
+  --journal FILE      the receipt journal; runs/receipts.jsonl, or runs/fixture-receipts.jsonl with --fixtures
   --json              print the answer as JSON
 
-Exit codes: 0 allowed, 10 needs your OK, 20 blocked by a rule, 2 usage error, 1 unexpected error,
-69 not built yet. An agent must treat anything but 0 as not allowed.
+Options of anchor:
+  --journal FILE, --fixtures   the journal, as for check
+  --rpc URL           the Solana devnet RPC node; ${DEVNET_RPC} by default. It must answer
+                      with devnet's genesis hash, or nothing is signed.
+  --json              print the result as JSON
+  The key is read from ${ANCHOR_KEY_ENV}: a throwaway devnet key, never one that holds real funds.
+  This tool never creates or stores a key.
 
-Not built yet in this CLI: check, anchor and verify come with the MVP (Fri 11 Dec).`;
+Options of verify:
+  --receipt N|HASH    the receipt, by sequence number or hash; the latest check by default
+  --journal FILE, --fixtures, --rpc URL, --json   as for anchor
+  --offline           check the hash chain and the line only, without asking devnet
+
+Environment (see .env.example): COINGECKO_API_KEY (optional; without it, the public API with backoff and
+GeckoTerminal for onchain data), JUPITER_API_KEY (optional), ${PYTH_KEY_ENV} (optional; Pyth's stock prices need
+it), ${ANCHOR_KEY_ENV} (anchor only).
+
+Exit codes: check: 0 allowed, 10 needs your OK, 20 blocked by a rule. anchor and verify: 0 done, 1 not done.
+Any command: 2 usage error, 1 unexpected error. An agent must treat anything but 0 as not allowed.`;
 
 const HELP: readonly string[] = ['help', '--help', '-h'];
-const VALUE_OPTIONS: readonly string[] = ['--in', '--out', '--amount', '--slippage-bps', '--policy'];
-const FLAGS: readonly string[] = ['--fixtures', '--json'];
+const KEYS: readonly string[] = ['COINGECKO_API_KEY', 'JUPITER_API_KEY', PYTH_KEY_ENV, ANCHOR_KEY_ENV];
 
-/** The options of `check` by name, or what is wrong with them. Values are not printed back in full. */
-function readOptions(args: readonly string[]): Map<string, string> | string {
-  const options = new Map<string, string>();
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i] ?? '';
-    const shown = arg.slice(0, 40);
-    if (options.has(arg)) return `${shown} is given twice`;
-    if (FLAGS.includes(arg)) {
-      options.set(arg, '');
-    } else if (VALUE_OPTIONS.includes(arg)) {
-      const value = args[i + 1];
-      if (value === undefined || value.startsWith('--')) return `${arg} needs a value`;
-      options.set(arg, value);
-      i++;
-    } else {
-      return arg.startsWith('-') ? `unknown option ${shown}` : `unexpected argument ${shown}`;
-    }
-  }
-  return options;
-}
-
-/** What is wrong with the options of `check`, or undefined when it could run. */
-function checkProblem(args: readonly string[]): string | undefined {
-  const options = readOptions(args);
-  if (typeof options === 'string') return options;
-  const inputMint = options.get('--in');
-  const outputMint = options.get('--out');
-  const amount = options.get('--amount');
-  if (inputMint === undefined || outputMint === undefined || amount === undefined) {
-    return '--in, --out and --amount are required';
-  }
-  if (!/^[1-9][0-9]*$/.test(amount)) return 'the amount is not a whole number of raw units above 0';
-  const slippage = options.get('--slippage-bps');
-  if (slippage !== undefined && !/^[0-9]{1,5}$/.test(slippage)) {
-    return 'the slippage is not a whole number of basis points from 0 to 10000';
-  }
-  return requestProblem({
-    inputMint,
-    outputMint,
-    amount: BigInt(amount),
-    ...(slippage === undefined ? {} : { slippageBps: Number(slippage) }),
-  });
-}
-
-function usageError(io: CliIo, problem: string): number {
-  io.err(`claw-guard-price-check: ${problem}\n\n${USAGE}`);
+function usageError(io: CliIo, problem: string, help: boolean): number {
+  io.err(
+    `claw-guard-price-check: ${problem}${help ? `\n\n${USAGE}` : '\nSee claw-guard-price-check --help.'}`,
+  );
   return EXIT.usage;
 }
 
-function run(argv: readonly string[], io: CliIo): number {
+/** Runs one command and resolves with its exit code. It does not reject. */
+export async function runCli(argv: readonly string[], io: CliIo): Promise<number> {
   const [command = '', ...args] = argv;
   if (HELP.includes(command)) {
     io.out(USAGE);
     return EXIT.allowed;
   }
-  switch (command) {
-    case 'check': {
-      const problem = checkProblem(args);
-      if (problem !== undefined) return usageError(io, `check: ${problem}`);
-      io.err(
-        'check: not built yet in the CLI. The options are valid; the CLI runs the check from the MVP (Fri 11 Dec).',
-      );
-      return EXIT.notBuilt;
-    }
-    case 'anchor':
-    case 'verify':
-      io.err(`${command}: not built yet. It comes with the MVP (Fri 11 Dec).`);
-      return EXIT.notBuilt;
-    case '':
-      return usageError(io, 'no command given');
-    default:
-      return usageError(io, `unknown command ${command.slice(0, 40)}`);
+  const deps = { ...DEFAULT_DEPS, ...io.deps };
+  const commands: Readonly<Record<string, typeof checkCommand>> = {
+    check: checkCommand,
+    anchor: anchorCommand,
+    verify: verifyCommand,
+  };
+  const run = commands[command];
+  if (command === '') return usageError(io, 'no command given', true);
+  if (run === undefined) return usageError(io, `unknown command ${command.slice(0, 40)}`, true);
+  try {
+    return await run(args, io, deps);
+  } catch (e) {
+    const clean = KEYS.reduce((t, k) => scrub(t, io.env[k]?.trim()), errorText(e));
+    if (e instanceof UsageError) return usageError(io, `${command}: ${clean}`, e.help);
+    if (e instanceof InputError) return usageError(io, `${command}: ${clean}`, false);
+    io.err(`claw-guard-price-check: ${command}: ${clean}`);
+    return EXIT.error;
   }
-}
-
-/** Runs one command and resolves with its exit code. */
-export function runCli(argv: readonly string[], io: CliIo): Promise<number> {
-  // a Promise, so that anything thrown becomes a rejection the process entry reports as exit 1
-  return new Promise((resolve) => {
-    resolve(run(argv, io));
-  });
 }

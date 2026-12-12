@@ -19,6 +19,9 @@ import { fixturePythSource, PYTH_KEY_ENV, pythSource, type PythSource } from './
 export const FIXTURE_DATA = 'fixture data';
 /** The demo set. */
 export const DEMO_FIXTURES = join(import.meta.dirname, '..', 'fixtures', 'demo');
+/** The receipt journals used when none is named: live checks and fixture checks are kept apart. */
+export const LIVE_JOURNAL = join('runs', 'receipts.jsonl');
+export const FIXTURE_JOURNAL = join('runs', 'fixture-receipts.jsonl');
 /** How long after its quote a fixture check runs: inside the default 30 s quote limit. */
 export const FIXTURE_CLOCK_MS = 5_000;
 
@@ -55,7 +58,7 @@ export function liveRuntime(env: Readonly<Record<string, string | undefined>>): 
     coingecko: coingeckoClient({ config }),
     quotes: jupiterQuoteSource({ apiKey: env['JUPITER_API_KEY'] }),
     pyth: pythSource({ key: pythKey === '' ? undefined : pythKey }),
-    journalPath: join('runs', 'receipts.jsonl'),
+    journalPath: LIVE_JOURNAL,
     notes,
     clockFor: () => new Date(),
   };
@@ -75,7 +78,7 @@ export function fixtureRuntime(fixtures: readonly Fixture[]): Runtime {
     coingecko: fixtureCoingeckoSource(fixtures),
     quotes: fixtureQuoteSource(fixtures),
     pyth: fixturePythSource(fixtures),
-    journalPath: join('runs', 'fixture-receipts.jsonl'),
+    journalPath: FIXTURE_JOURNAL,
     notes: [],
     clockFor: (request) => {
       let at: number;
