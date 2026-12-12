@@ -16,6 +16,7 @@ import { join } from 'node:path';
 import { runCheck, type CheckRequest, type CheckResult } from '../../../src/check/pipeline.js';
 import { parsePolicy } from '../../../src/check/policy.js';
 import { coingeckoClient, coingeckoConfig } from '../../../src/coingecko/client.js';
+import { STUB_KEYS } from '../../../test-setup/stub-keys.js';
 import { JUPITER_ROOT, jupiterQuoteSource, orderPath } from '../../../src/quote/jupiter.js';
 import type { QuoteSource } from '../../../src/quote/types.js';
 import type { CoingeckoSource } from '../../../src/coingecko/types.js';
@@ -267,7 +268,9 @@ function assetBody(w: World, id: string, a: WorldAsset): unknown {
   };
 }
 
-const COINGECKO_ROOT = coingeckoConfig({}).root;
+/** The world's Coingecko plan: demo with the stub key, so onchain requests go to the Coingecko root. */
+const COINGECKO = coingeckoConfig({ COINGECKO_API_KEY: STUB_KEYS.COINGECKO_API_KEY });
+const COINGECKO_ROOT = COINGECKO.root;
 
 /** The answer of the fake Coingecko API to a path. */
 function coingecko(w: World, path: string): Response {
@@ -324,7 +327,7 @@ export async function session(w: World): Promise<Session> {
   }
   journalClock = undefined;
   const quotes = jupiterQuoteSource({ fetchFn, now: nowMs });
-  const coingecko = coingeckoClient({ config: coingeckoConfig({}), fetchFn, now: nowMs });
+  const coingecko = coingeckoClient({ config: COINGECKO, fetchFn, now: nowMs });
   return {
     calls,
     journal,

@@ -280,15 +280,17 @@ describe('Coingecko parsers', () => {
 
 describe('Coingecko client', () => {
   const PRO = coingeckoConfig({ COINGECKO_API_PLAN: 'pro', COINGECKO_API_KEY: KEY });
-  const DEMO = coingeckoConfig({});
+  const DEMO = coingeckoConfig({ COINGECKO_API_KEY: KEY });
 
   it('picks the root and key header from the plan, and keeps under the plan limit', () => {
     expect(DEMO).toEqual({
       plan: 'demo',
-      key: undefined,
+      key: KEY,
       root: 'https://api.coingecko.com/api/v3',
       keyHeader: 'x-cg-demo-api-key',
       callsPerMinute: 90,
+      onchain: { provider: 'coingecko', root: 'https://api.coingecko.com/api/v3', callsPerMinute: 90 },
+      backoff: false,
     });
     expect(PRO).toEqual({
       plan: 'pro',
@@ -296,6 +298,8 @@ describe('Coingecko client', () => {
       root: 'https://pro-api.coingecko.com/api/v3',
       keyHeader: 'x-cg-pro-api-key',
       callsPerMinute: 450,
+      onchain: { provider: 'coingecko', root: 'https://pro-api.coingecko.com/api/v3', callsPerMinute: 450 },
+      backoff: false,
     });
     expect(coingeckoConfig({ COINGECKO_API_PLAN: '', COINGECKO_API_KEY: ` ${KEY} ` })).toMatchObject({
       plan: 'demo',
@@ -326,7 +330,7 @@ describe('Coingecko client', () => {
     ]);
   });
 
-  it('sends no key header without a key, to the demo root', async () => {
+  it('sends a demo key in the demo header, to the demo root', async () => {
     const api = fakeApi({ [path(INFO)]: { body: INFO.body } });
     const got = await coingeckoClient({ config: DEMO, fetchFn: api.fetchFn }).tokenInfo('solana', WOJAK);
     expect(got.value.holders.count).toBe(19901);
@@ -334,7 +338,7 @@ describe('Coingecko client', () => {
       {
         url: `https://api.coingecko.com/api/v3${path(INFO)}`,
         method: 'GET',
-        headers: { accept: 'application/json' },
+        headers: { accept: 'application/json', 'x-cg-demo-api-key': KEY },
       },
     ]);
   });
@@ -355,7 +359,7 @@ describe('Coingecko client', () => {
     await client.rwa('gold');
     t += DEFAULT_TTL_MS.rwa;
     expect((await client.rwa('gold')).provenance.mode).toBe('live');
-    expect(DEFAULT_TTL_MS).toEqual({ tokens: 30_000, tokenInfo: 600_000, rwa: 60_000 });
+    expect(DEFAULT_TTL_MS).toEqual({ tokens: 30_000, tokenInfo: 600_000, rwa: 60_000, coin: 21_600_000 });
   });
 
   it('takes other lifetimes, and does not keep an error', async () => {
