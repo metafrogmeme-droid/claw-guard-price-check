@@ -7,6 +7,8 @@
 // src/chain/solana/rpc.ts at 41326122, trimmed to the calls the anchor needs (the account and log reads of
 // the perps adapter are left out). See PROVENANCE.md.
 
+import type { TransactionReader } from './verify-anchor.js';
+
 export interface SignatureStatus {
   readonly confirmed: boolean;
   readonly error?: string;
@@ -62,7 +64,7 @@ export function httpRpc(
   url: string,
   fetchFn?: FetchLike,
   timeoutMs = 20_000,
-): SolanaRpc & TransactionSimulator {
+): SolanaRpc & TransactionSimulator & TransactionReader {
   let id = 0;
   const call = async (method: string, params: readonly unknown[]): Promise<unknown> => {
     id += 1;
@@ -119,6 +121,27 @@ export function httpRpc(
         ...(err === null ? {} : { error: typeof err === 'string' ? err : JSON.stringify(err) }),
         logs: list(value['logs']).filter((l): l is string => typeof l === 'string'),
         ...(typeof units === 'number' ? { unitsConsumed: units } : {}),
+      };
+    },
+    // a read: the transaction's bytes as the node holds them, for verify to check itself
+    getTransaction: async (signature) => {
+      const answer = await call('getTransaction', [
+        signature,
+        { encoding: 'base64', commitment: 'confirmed', maxSupportedTransactionVersion: 0 },
+      ]);
+      if (answer === null || answer === undefined) return undefined;
+      const tx = rec(answer);
+      const [data, encoding] = list(tx['transaction']);
+      if (typeof data !== 'string' || encoding !== 'base64')
+        throw new SolanaRpcError('getTransaction: no transaction bytes in the answer');
+      const err = rec(tx['meta'])['err'];
+      const slot = tx['slot'];
+      const blockTime = tx['blockTime'];
+      return {
+        wire: new Uint8Array(Buffer.from(data, 'base64')),
+        slot: typeof slot === 'number' ? slot : undefined,
+        blockTime: typeof blockTime === 'number' ? blockTime : undefined,
+        err: err === null || err === undefined ? undefined : JSON.stringify(err),
       };
     },
     getSignatureStatus: async (signature) => {
