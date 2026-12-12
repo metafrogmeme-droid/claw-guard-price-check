@@ -370,7 +370,9 @@ policy, defaults included.
 | `SECURITY_UNKNOWN` | hold | token info | no answer on mint or freeze authority |
 | `NEW_TOKEN` | hold | top pool `pool_created_at` | younger than 24 h |
 | `STOCK_TOKEN_NOT_LISTED` | block | `/rwas` tokens and platforms | ticker of a listed stock token on another mint |
-| `STOCK_PRICE_GAP_TOO_WIDE` | block | `/rwas/{id}` market price | gap above 2 % |
+| `STOCK_PRICE_GAP_TOO_WIDE` | block | Pyth `Equity.US.<TICKER>/USD` price, else the `/rwas/{id}` market price | gap above 2 % |
+| `STOCK_REFERENCE_UNAVAILABLE` | hold | Pyth Hermes equity feed | no Pyth price, or one older than 300 s with the market open (96 h closed); the gap is then measured against Coingecko's price |
+| `STOCK_REFERENCE_DISAGREES` | hold | Coingecko `/rwas/{id}` market price vs Pyth | differ by more than 2 % |
 | `TRADE_SIZE_ABOVE_OK` | hold | value at Coingecko prices | above $250 |
 | `TRADE_SIZE_CAP` | block | same | above $1,000 |
 | `DAILY_SIZE_CAP` | block | journal, today (UTC) | above $5,000 |

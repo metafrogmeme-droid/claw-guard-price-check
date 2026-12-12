@@ -8,6 +8,7 @@ import { callerQuote } from '../quote/caller.js';
 import { isSlippageBps, requestProblem } from '../quote/request.js';
 import { QuoteMismatchError, type QuoteRequest, type QuoteSource, type SwapQuote } from '../quote/types.js';
 import type { ReceiptLog } from '../receipts/journal.js';
+import { usFeed, type PythSource } from '../reference/pyth.js';
 import type { Receipt } from '../receipts/receipt.js';
 import type { Credit, Sourced } from '../sourced.js';
 import type { RuleCode } from './codes.js';
@@ -21,6 +22,7 @@ import {
   checkQuote,
   needsPoolList,
   type PoolList,
+  type StockReference,
   type StockState,
 } from './rules.js';
 import { listedMints, stockFor, tokensWithSymbol } from './stock.js';
@@ -55,6 +57,8 @@ export interface CheckDeps {
   readonly policy: Policy;
   readonly quotes: QuoteSource;
   readonly coingecko: CoingeckoSource;
+  /** Pyth, for the stock price behind a listed stock token. */
+  readonly pyth: PythSource;
   readonly journal: ReceiptLog;
   /** The check's clock. */
   readonly now?: () => Date;
@@ -164,6 +168,19 @@ async function stockState(
   };
 }
 
+/** Pyth's US feed of a listed stock token's stock, and its latest price; or why there is none. */
+async function stockReference(pyth: PythSource, stock: StockState): Promise<StockReference | undefined> {
+  if (stock.kind !== 'listed') return undefined;
+  const ticker = stock.stock.symbol;
+  const feeds = await attempt(() => pyth.feeds(ticker));
+  if (!feeds.ok) return { ok: false, why: feeds.error };
+  const feed = usFeed(feeds.value.value, ticker);
+  if (feed === undefined) return { ok: false, why: `Pyth has no Equity.US.${ticker.toUpperCase()}/USD feed` };
+  const price = await attempt(() => pyth.latest(feed.id));
+  if (!price.ok) return { ok: false, why: price.error };
+  return { ok: true, feeds: feeds.value, feed, price: price.value };
+}
+
 /** Everything before the daily cap. Returns the trade size in USD when the check got that far and knows it. */
 async function gather(
   request: CheckRequest,
@@ -223,6 +240,7 @@ async function gather(
     ),
   ]);
   if (!info.ok) report.raise('DATA_UNAVAILABLE', info.error);
+  const reference = await stockReference(deps.pyth, stock);
   return checkMarkets(
     {
       request: asked,
@@ -231,6 +249,7 @@ async function gather(
       info: info.ok ? info.value : undefined,
       stock,
       poolLists: new Map(poolLists),
+      ...(reference === undefined ? {} : { reference }),
     },
     policy,
     now,

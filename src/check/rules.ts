@@ -9,6 +9,7 @@ import type { Receipt } from '../receipts/receipt.js';
 import type { Credit, Sourced } from '../sourced.js';
 import { add, cmp, div, fromLimit, fromRaw, mul, parseDecimal, sub, type Ratio } from './decimal.js';
 import { exactUsd, hours, minutes, percent, quoted, seconds, usd } from './format.js';
+import type { PythFeed, PythPrice } from '../reference/pyth.js';
 import { tradeAge, type TradeAge } from './freshness.js';
 import type { Policy } from './policy.js';
 import type { Report } from './report.js';
@@ -42,7 +43,19 @@ export interface MarketData {
   readonly stock: StockState;
   /** Pools lists read for tokens with no last trade time, by mint (see needsPoolList). */
   readonly poolLists?: ReadonlyMap<string, PoolList>;
+  /** Pyth's price of the stock, for a listed stock token. */
+  readonly reference?: StockReference;
 }
+
+/** Pyth's US equity feed of a stock and its latest price, or why there is none. */
+export type StockReference =
+  | {
+      readonly ok: true;
+      readonly feeds: Sourced<readonly PythFeed[]>;
+      readonly feed: PythFeed;
+      readonly price: Sourced<PythPrice>;
+    }
+  | { readonly ok: false; readonly why: string };
 
 /** A token's pools list, or why it could not be read. */
 export type PoolList =
@@ -336,7 +349,9 @@ function stockRules(
   size: Ratio | undefined,
   /** The credit of the prices the trade size was computed from. */
   sizeCredit: Credit | undefined,
+  reference: StockReference | undefined,
   policy: Policy,
+  now: Date,
   report: Report,
 ): void {
   if (stock.kind === 'none' || stock.kind === 'unknown') return;
@@ -361,19 +376,44 @@ function stockRules(
     asset,
   );
   const marketPrice = dec(asset.value.marketPriceUsd);
-  if (marketPrice === undefined || marketPrice.n === 0n) {
-    report.raise('DATA_UNAVAILABLE', `Coingecko gives no market price for the stock token ${of}`);
+  const coingeckoPrice = marketPrice !== undefined && marketPrice.n > 0n ? marketPrice : undefined;
+  if (coingeckoPrice !== undefined)
+    report.sourced('stock token market price', exactUsd(coingeckoPrice), asset);
+  const pythPrice = stockReference(reference, stock.stock.symbol, now, policy, report);
+  if (pythPrice !== undefined && coingeckoPrice !== undefined) {
+    const apart = mul(sub(div(coingeckoPrice, pythPrice.price), ONE), HUNDRED);
+    const gap = cmp(apart, ZERO) < 0 ? mul(apart, { n: -1n, d: 1n }) : apart;
+    report.computed(
+      'stock token market price vs stock price',
+      percent(apart),
+      'Coingecko stock token market price / Pyth stock price - 1',
+      pythPrice.credit,
+    );
+    if (above(gap, policy.stockReferenceDisagreePct)) {
+      report.raise(
+        'STOCK_REFERENCE_DISAGREES',
+        `Coingecko's market price of the stock token ${of}, ${exactUsd(coingeckoPrice)}, is ${percent(apart)} off Pyth's stock price of ${exactUsd(pythPrice.price)}; above ${policy.stockReferenceDisagreePct} % needs your OK`,
+      );
+    }
+  }
+  const against =
+    pythPrice !== undefined
+      ? { price: pythPrice.price, name: "Pyth's stock price", credit: pythPrice.credit }
+      : coingeckoPrice !== undefined
+        ? { price: coingeckoPrice, name: "Coingecko's market price", credit: asset.credit }
+        : undefined;
+  if (against === undefined) {
+    report.raise('DATA_UNAVAILABLE', `neither Pyth nor Coingecko gives a price for the stock token ${of}`);
     return;
   }
-  report.sourced('stock token market price', exactUsd(marketPrice), asset);
   if (size === undefined) return;
-  const limit = `your limit is ${policy.stockPriceGapBlockPct} % above the market price of ${of}`;
+  const limit = `your limit is ${policy.stockPriceGapBlockPct} % above ${against.name} for ${of}`;
   if (quote.minOutAmount === 0n) {
     report.computed(
       'stock price gap',
       'no bound: the quote accepts 0 out',
       'the least amount out is 0',
-      stock.asset.credit,
+      against.credit,
     );
     report.raise(
       'STOCK_PRICE_GAP_TOO_WIDE',
@@ -383,19 +423,67 @@ function stockRules(
   }
   const paid = div(size, fromRaw(quote.minOutAmount, bought.decimals));
   report.computed('paid per stock token, worst case', usd(paid), 'trade size / least amount out', sizeCredit);
-  const gap = mul(sub(div(paid, marketPrice), ONE), HUNDRED);
+  const gap = mul(sub(div(paid, against.price), ONE), HUNDRED);
   report.computed(
     'stock price gap',
     percent(gap),
-    'paid per stock token / stock token market price - 1',
-    stock.asset.credit,
+    `paid per stock token / ${against.name} - 1`,
+    against.credit,
   );
   if (above(gap, policy.stockPriceGapBlockPct)) {
     report.raise(
       'STOCK_PRICE_GAP_TOO_WIDE',
-      `the quote pays up to ${usd(paid)} per ${quoted(symbol)}, ${percent(gap)} above Coingecko's market price of ${exactUsd(marketPrice)}; ${limit}`,
+      `the quote pays up to ${usd(paid)} per ${quoted(symbol)}, ${percent(gap)} above ${against.name} of ${exactUsd(against.price)}; ${limit}`,
     );
   }
+}
+
+/**
+ * Pyth's stock price, when there is one fresh enough: within the limit while the market is open, within the
+ * closed-market limit while it is closed (the last close stands). Otherwise STOCK_REFERENCE_UNAVAILABLE, and
+ * undefined: the stock gap is then measured against Coingecko's price.
+ */
+function stockReference(
+  reference: StockReference | undefined,
+  ticker: string,
+  now: Date,
+  policy: Policy,
+  report: Report,
+): { readonly price: Ratio; readonly credit: Credit | undefined } | undefined {
+  const fallback = "; the stock price gap is measured against Coingecko's market price instead";
+  if (!reference?.ok) {
+    const why = reference?.why ?? 'it was not asked';
+    report.raise('STOCK_REFERENCE_UNAVAILABLE', `no Pyth price for ${quoted(ticker)}: ${why}${fallback}`);
+    return undefined;
+  }
+  const { feed, price } = reference;
+  const closed = feed.marketOpen === false;
+  report.sourced(
+    'stock price feed',
+    `${feed.symbol}, market ${closed ? 'closed' : feed.marketOpen === true ? 'open' : 'hours not given'}`,
+    reference.feeds,
+  );
+  const value = dec(price.value.priceUsd);
+  if (value === undefined || value.n === 0n) {
+    report.raise('STOCK_REFERENCE_UNAVAILABLE', `Pyth gives no price above 0 for ${feed.symbol}${fallback}`);
+    return undefined;
+  }
+  report.sourced('stock price', `${exactUsd(value)} published ${price.value.publishedAt}`, price);
+  const age = now.getTime() - Date.parse(price.value.publishedAt);
+  const maxMs = closed
+    ? policy.stockReferenceClosedMaxAgeHours * 3_600_000
+    : policy.stockReferenceMaxAgeSeconds * 1000;
+  if (age > maxMs) {
+    const limit = closed
+      ? `${policy.stockReferenceClosedMaxAgeHours} h with the market closed`
+      : `${policy.stockReferenceMaxAgeSeconds} s with the market open`;
+    report.raise(
+      'STOCK_REFERENCE_UNAVAILABLE',
+      `Pyth's price for ${feed.symbol} was published at ${price.value.publishedAt}, ${closed ? hours(age) : seconds(age)} before the check; your limit is ${limit}${fallback}`,
+    );
+    return undefined;
+  }
+  return { price: value, credit: price.credit };
 }
 
 /**
@@ -451,7 +539,7 @@ export function checkMarkets(data: MarketData, policy: Policy, now: Date, report
   if (bought.market !== undefined) market(bought.market, markets, policy, now, report);
   if (data.info !== undefined) security(data.info, request.outputMint, policy, data.stock, report);
   if (bought.market !== undefined)
-    stockRules(data.stock, quote, bought.market, size, markets.credit, policy, report);
+    stockRules(data.stock, quote, bought.market, size, markets.credit, data.reference, policy, now, report);
   if (size !== undefined) {
     if (above(size, policy.tradeSizeBlockUsd)) {
       report.raise(
