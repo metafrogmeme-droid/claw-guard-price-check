@@ -379,7 +379,7 @@ function stockRules(
   const coingeckoPrice = marketPrice !== undefined && marketPrice.n > 0n ? marketPrice : undefined;
   if (coingeckoPrice !== undefined)
     report.sourced('stock token market price', exactUsd(coingeckoPrice), asset);
-  const pythPrice = stockReference(reference, stock.stock.symbol, now, policy, report);
+  const pythPrice = stockReference(reference, stock.stock.symbol.toUpperCase(), now, policy, report);
   if (pythPrice !== undefined && coingeckoPrice !== undefined) {
     const apart = mul(sub(div(coingeckoPrice, pythPrice.price), ONE), HUNDRED);
     const gap = cmp(apart, ZERO) < 0 ? mul(apart, { n: -1n, d: 1n }) : apart;

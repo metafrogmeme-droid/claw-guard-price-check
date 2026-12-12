@@ -171,11 +171,11 @@ async function stockState(
 /** Pyth's US feed of a listed stock token's stock, and its latest price; or why there is none. */
 async function stockReference(pyth: PythSource, stock: StockState): Promise<StockReference | undefined> {
   if (stock.kind !== 'listed') return undefined;
-  const ticker = stock.stock.symbol;
+  const ticker = stock.stock.symbol.toUpperCase();
   const feeds = await attempt(() => pyth.feeds(ticker));
   if (!feeds.ok) return { ok: false, why: feeds.error };
   const feed = usFeed(feeds.value.value, ticker);
-  if (feed === undefined) return { ok: false, why: `Pyth has no Equity.US.${ticker.toUpperCase()}/USD feed` };
+  if (feed === undefined) return { ok: false, why: `Pyth has no Equity.US.${ticker}/USD feed` };
   const price = await attempt(() => pyth.latest(feed.id));
   if (!price.ok) return { ok: false, why: price.error };
   return { ok: true, feeds: feeds.value, feed, price: price.value };

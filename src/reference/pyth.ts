@@ -200,6 +200,12 @@ export function fixturePythSource(fixtures: readonly Fixture[]): PythSource {
       answer(
         () => pythLatestPath(feedId),
         (b) => parseLatest(b, feedId),
-      ),
+      ).catch((e: unknown) => {
+        throw e instanceof PythError && e.message.startsWith('no fixture')
+          ? new PythError(
+              `no Pyth price was recorded for this feed: Hermes needs an API key (${PYTH_KEY_ENV}) for prices, and the demo set was recorded without one`,
+            )
+          : e;
+      }),
   };
 }

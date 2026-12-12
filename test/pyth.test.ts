@@ -177,6 +177,9 @@ describe('Pyth fixture source', () => {
     expect(usFeed(feeds.value, 'TSLA')?.id).toBe(TSLA_US);
     expect(feeds.provenance.fixture?.label).toMatch(/^fixture: live recording from hermes\.pyth\.network/);
     expect(feeds.credit).toEqual(PYTH_CREDIT);
-    await expect(source.latest(TSLA_US)).rejects.toThrow(/no fixture for GET \/v2\/updates\/price\/latest/);
+    await expect(source.latest(TSLA_US)).rejects.toThrow(
+      /no Pyth price was recorded for this feed: Hermes needs an API key \(PYTH_API_KEY\)/,
+    );
+    await expect(source.latest('nothex')).rejects.toThrow(/not a Pyth price feed id/);
   });
 });
