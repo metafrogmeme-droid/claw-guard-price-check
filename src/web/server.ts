@@ -11,7 +11,7 @@ import { handleRequest, MAX_BODY_BYTES, webOptions } from './api.js';
 
 const WEB = join(import.meta.dirname, '..', '..', 'web');
 
-const options = webOptions(process.argv.slice(2));
+const options = webOptions(process.argv.slice(2), process.env);
 if (typeof options === 'string') {
   console.error(
     `claw-guard-price-check-web: ${options}\nUsage: pnpm web [--fixtures] [--port N] [--host H] [--journal FILE] [--policy FILE]`,

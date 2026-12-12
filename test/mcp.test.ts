@@ -278,6 +278,16 @@ describe('server options', () => {
     expect(MCP_LIVE_JOURNAL).toBe(join('runs', 'mcp-receipts.jsonl'));
     expect(MCP_FIXTURE_JOURNAL).toBe(join('runs', 'mcp-fixture-receipts.jsonl'));
     for (const argv of [['--json'], ['check'], ['--journal']]) expect(typeof mcpOptions(argv)).toBe('string');
+    // and from the environment, where an option given wins
+    const env = { PRICE_CHECK_FIXTURES: '1', SOLANA_RPC_URL: 'http://127.0.0.1:8899' };
+    expect(mcpOptions([], env)).toMatchObject({
+      fixtures: true,
+      journal: MCP_FIXTURE_JOURNAL,
+      rpc: 'http://127.0.0.1:8899',
+    });
+    expect(mcpOptions(['--rpc', 'http://127.0.0.1:9900'], env)).toMatchObject({
+      rpc: 'http://127.0.0.1:9900',
+    });
   });
 });
 

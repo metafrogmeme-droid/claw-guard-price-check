@@ -8,7 +8,7 @@ import { DEFAULT_POLICY, readPolicy } from '../check/policy.js';
 import { Journal } from '../receipts/journal.js';
 import { createMcpServer, mcpOptions } from './server.js';
 
-const options = mcpOptions(process.argv.slice(2));
+const options = mcpOptions(process.argv.slice(2), process.env);
 if (typeof options === 'string') {
   console.error(
     `claw-guard-price-check-mcp: ${options}\nUsage: claw-guard-price-check-mcp [--fixtures] [--journal FILE] [--policy FILE] [--rpc URL]`,

@@ -141,6 +141,48 @@ describe('CLI basics', () => {
   });
 });
 
+describe('settings from the environment', () => {
+  it('reads PRICE_CHECK_FIXTURES, PRICE_CHECK_JOURNAL and SOLANA_RPC_URL; an option given wins', async () => {
+    const dir = await tempDir();
+    const journal = join(dir, 'from-env.jsonl');
+    const env = {
+      PRICE_CHECK_FIXTURES: '1',
+      PRICE_CHECK_JOURNAL: journal,
+      SOLANA_RPC_URL: 'http://127.0.0.1:8899',
+    };
+    const r = await cli(['check', 'solana', '--size', '500'], env);
+    expect(r.out.split('\n')[1]).toBe(`Data: ${FIXTURE_DATA}: recorded answers, not live prices`);
+    expect(await readJournal(journal)).toHaveLength(1);
+
+    const urls: string[] = [];
+    const node = fakeDevnet();
+    const rpc = (url: string): FakeDevnet => {
+      urls.push(url);
+      return node;
+    };
+    await cli(['verify'], env, { rpc });
+    await cli(['verify', '--rpc', 'http://127.0.0.1:9900'], env, { rpc });
+    expect(urls).toEqual(['http://127.0.0.1:8899', 'http://127.0.0.1:9900']);
+
+    const other = join(dir, 'other.jsonl');
+    await cli(['check', 'solana', '--size', '500', '--journal', other], env);
+    expect(await readJournal(other)).toHaveLength(1);
+    // only "1" turns fixture mode on
+    const modes: string[] = [];
+    await cli(
+      ['check', 'solana', '--size', '500', '--journal', other],
+      { PRICE_CHECK_FIXTURES: 'yes' },
+      {
+        runtime: (mode) => {
+          modes.push(mode);
+          return Promise.reject(new Error('stop here'));
+        },
+      },
+    );
+    expect(modes).toEqual(['live']);
+  });
+});
+
 describe('check', () => {
   it('fixture mode: each demo swap gives its line first, says fixture data, and exits by its outcome', async () => {
     const dir = await tempDir();

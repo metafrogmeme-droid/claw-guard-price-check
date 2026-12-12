@@ -214,6 +214,10 @@ describe('server options', () => {
     });
     expect(WEB_LIVE_JOURNAL).toBe(join('runs', 'web-receipts.jsonl'));
     expect(WEB_FIXTURE_JOURNAL).toBe(join('runs', 'web-fixture-receipts.jsonl'));
+    expect(webOptions([], { PRICE_CHECK_FIXTURES: '1' })).toMatchObject({
+      fixtures: true,
+      journal: WEB_FIXTURE_JOURNAL,
+    });
     for (const argv of [['--port', 'x'], ['--port', '70000'], ['--json'], ['serve']]) {
       expect(typeof webOptions(argv), argv.join(' ')).toBe('string');
     }

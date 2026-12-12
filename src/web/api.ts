@@ -7,14 +7,14 @@ import { join } from 'node:path';
 import { priceCheckInput } from '../app/input.js';
 import { InputError, priceCheck } from '../app/price-check.js';
 import { checkJson } from '../app/render.js';
-import { ANCHOR_KEY_ENV } from '../chain/solana/key-env.js';
 import type { Policy } from '../check/policy.js';
+import { fixturesOn } from '../cli/io.js';
 import { parseOptions } from '../cli/options.js';
 import { SCENARIOS } from '../fixtures/scenarios.js';
-import { errorText, scrub } from '../http.js';
+import { errorText } from '../http.js';
 import type { Journal } from '../receipts/journal.js';
-import { PYTH_KEY_ENV } from '../reference/pyth.js';
 import type { Runtime } from '../runtime.js';
+import { scrubEnv } from '../secrets.js';
 
 export interface WebRequest {
   readonly method: string;
@@ -75,8 +75,6 @@ const API_METHODS: ReadonlyMap<string, string> = new Map([
   ['/api/check', 'POST'],
 ]);
 
-const KEYS: readonly string[] = ['COINGECKO_API_KEY', 'JUPITER_API_KEY', PYTH_KEY_ENV, ANCHOR_KEY_ENV];
-
 function answer(status: number, value: unknown): WebResponse {
   return {
     status,
@@ -112,7 +110,7 @@ async function check(body: string, ctx: WebContext): Promise<WebResponse> {
     return answer(200, checkJson(pc, undefined));
   } catch (e) {
     if (e instanceof InputError) return answer(422, { error: `cannot check this swap: ${e.message}` });
-    const clean = KEYS.reduce((t, k) => scrub(t, ctx.env[k]?.trim()), errorText(e));
+    const clean = scrubEnv(errorText(e), ctx.env);
     return answer(500, { error: `the check could not run: ${clean}` });
   }
 }
@@ -151,7 +149,10 @@ export interface WebOptions {
 }
 
 /** The server's options from its command line, or what is wrong with them. */
-export function webOptions(argv: readonly string[]): WebOptions | string {
+export function webOptions(
+  argv: readonly string[],
+  env: Readonly<Record<string, string | undefined>> = {},
+): WebOptions | string {
   const o = parseOptions(argv, {
     values: ['--journal', '--policy', '--port', '--host'],
     flags: ['--fixtures'],
@@ -161,7 +162,7 @@ export function webOptions(argv: readonly string[]): WebOptions | string {
   const port = Number(o.values.get('--port') ?? '8787');
   if (!Number.isInteger(port) || port < 1 || port > 65_535)
     return 'the port is not a whole number from 1 to 65535';
-  const fixtures = o.flags.has('--fixtures');
+  const fixtures = fixturesOn(o.flags, env);
   return {
     fixtures,
     journal: o.values.get('--journal') ?? (fixtures ? WEB_FIXTURE_JOURNAL : WEB_LIVE_JOURNAL),

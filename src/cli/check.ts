@@ -7,7 +7,7 @@ import { checkJson, checkText } from '../app/render.js';
 import { DEFAULT_POLICY, PolicyError, readPolicy, type Policy } from '../check/policy.js';
 import { errorText } from '../http.js';
 import { Journal } from '../receipts/journal.js';
-import { EXIT, UsageError, type CliDeps, type CliIo } from './io.js';
+import { EXIT, fixturesOn, JOURNAL_ENV, setting, UsageError, type CliDeps, type CliIo } from './io.js';
 import { readOptions, type Options } from './options.js';
 
 const SPEC = {
@@ -105,8 +105,8 @@ export async function checkCommand(args: readonly string[], io: CliIo, deps: Cli
   const options = readOptions(args, SPEC);
   const input = await swapInput(options);
   const policy = await policyFile(options.values.get('--policy'));
-  const runtime = await deps.runtime(options.flags.has('--fixtures') ? 'fixture' : 'live', io.env);
-  const path = options.values.get('--journal') ?? runtime.journalPath;
+  const runtime = await deps.runtime(fixturesOn(options.flags, io.env) ? 'fixture' : 'live', io.env);
+  const path = options.values.get('--journal') ?? setting(io.env, JOURNAL_ENV) ?? runtime.journalPath;
   const journal = await Journal.open(path);
   for (const note of runtime.notes) io.err(`note: ${note}`);
   let pc;

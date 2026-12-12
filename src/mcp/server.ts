@@ -11,7 +11,7 @@ import {
   type CallToolResult,
 } from '@modelcontextprotocol/sdk/types.js';
 
-import { DEVNET_RPC } from '../cli/io.js';
+import { fixturesOn, rpcOf } from '../cli/io.js';
 import { parseOptions } from '../cli/options.js';
 import {
   handlePriceCheck,
@@ -38,19 +38,22 @@ export interface McpOptions {
 }
 
 /** The server's options from its command line, or what is wrong with them. */
-export function mcpOptions(argv: readonly string[]): McpOptions | string {
+export function mcpOptions(
+  argv: readonly string[],
+  env: Readonly<Record<string, string | undefined>> = {},
+): McpOptions | string {
   const o = parseOptions(argv, {
     values: ['--journal', '--policy', '--rpc'],
     flags: ['--fixtures'],
     positionals: 0,
   });
   if (typeof o === 'string') return o;
-  const fixtures = o.flags.has('--fixtures');
+  const fixtures = fixturesOn(o.flags, env);
   return {
     fixtures,
     journal: o.values.get('--journal') ?? (fixtures ? MCP_FIXTURE_JOURNAL : MCP_LIVE_JOURNAL),
     policy: o.values.get('--policy'),
-    rpc: o.values.get('--rpc') ?? DEVNET_RPC,
+    rpc: rpcOf(o.values, env),
   };
 }
 

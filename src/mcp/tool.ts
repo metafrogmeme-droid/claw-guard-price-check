@@ -6,12 +6,11 @@ import { MINT_PATTERN, priceCheckInput } from '../app/input.js';
 import { InputError, priceCheck } from '../app/price-check.js';
 import { checkJson, checkText, verifyJson, verifyText } from '../app/render.js';
 import { verifyReceipt, type DevnetReader } from '../app/verify-receipt.js';
-import { ANCHOR_KEY_ENV } from '../chain/solana/key-env.js';
 import type { Policy } from '../check/policy.js';
-import { brief, errorText, record, scrub } from '../http.js';
+import { brief, errorText, record } from '../http.js';
 import { readJournal, type Journal } from '../receipts/journal.js';
-import { PYTH_KEY_ENV } from '../reference/pyth.js';
 import type { Runtime } from '../runtime.js';
+import { scrubEnv } from '../secrets.js';
 
 export interface ToolText {
   readonly type: 'text';
@@ -118,10 +117,8 @@ export const VERIFY_RECEIPT_TOOL: ToolDescriptor = {
   },
 };
 
-const KEYS: readonly string[] = ['COINGECKO_API_KEY', 'JUPITER_API_KEY', PYTH_KEY_ENV, ANCHOR_KEY_ENV];
-
 function failed(text: string, ctx: ToolContext): ToolResult {
-  const clean = KEYS.reduce((t, k) => scrub(t, ctx.env[k]?.trim()), text);
+  const clean = scrubEnv(text, ctx.env);
   return { isError: true, content: [{ type: 'text', text: clean }] };
 }
 

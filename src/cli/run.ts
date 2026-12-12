@@ -2,12 +2,22 @@
 // environment only, and no output ever holds one: an unexpected error is printed with every key scrubbed.
 import { InputError } from '../app/price-check.js';
 import { ANCHOR_KEY_ENV } from '../chain/solana/key-env.js';
-import { errorText, scrub } from '../http.js';
+import { errorText } from '../http.js';
 import { PYTH_KEY_ENV } from '../reference/pyth.js';
 import { FIXTURE_DATA } from '../runtime.js';
+import { scrubEnv } from '../secrets.js';
 import { anchorCommand } from './anchor.js';
 import { checkCommand } from './check.js';
-import { DEFAULT_DEPS, DEVNET_RPC, EXIT, UsageError, type CliIo } from './io.js';
+import {
+  DEFAULT_DEPS,
+  DEVNET_RPC,
+  EXIT,
+  FIXTURES_ENV,
+  JOURNAL_ENV,
+  RPC_ENV,
+  UsageError,
+  type CliIo,
+} from './io.js';
 import { verifyCommand } from './verify.js';
 
 export { DEVNET_RPC, EXIT, type CliDeps, type CliIo } from './io.js';
@@ -56,13 +66,13 @@ Options of verify:
 
 Environment (see .env.example): COINGECKO_API_KEY (optional; without it, the public API with backoff and
 GeckoTerminal for onchain data), JUPITER_API_KEY (optional), ${PYTH_KEY_ENV} (optional; Pyth's stock prices need
-it), ${ANCHOR_KEY_ENV} (anchor only).
+it), ${ANCHOR_KEY_ENV} (anchor only). Options win over these: ${FIXTURES_ENV}=1 (as --fixtures),
+${JOURNAL_ENV} (as --journal), ${RPC_ENV} (as --rpc).
 
 Exit codes: check: 0 allowed, 10 needs your OK, 20 blocked by a rule. anchor and verify: 0 done, 1 not done.
 Any command: 2 usage error, 1 unexpected error. An agent must treat anything but 0 as not allowed.`;
 
 const HELP: readonly string[] = ['help', '--help', '-h'];
-const KEYS: readonly string[] = ['COINGECKO_API_KEY', 'JUPITER_API_KEY', PYTH_KEY_ENV, ANCHOR_KEY_ENV];
 
 function usageError(io: CliIo, problem: string, help: boolean): number {
   io.err(
@@ -90,7 +100,7 @@ export async function runCli(argv: readonly string[], io: CliIo): Promise<number
   try {
     return await run(args, io, deps);
   } catch (e) {
-    const clean = KEYS.reduce((t, k) => scrub(t, io.env[k]?.trim()), errorText(e));
+    const clean = scrubEnv(errorText(e), io.env);
     if (e instanceof UsageError) return usageError(io, `${command}: ${clean}`, e.help);
     if (e instanceof InputError) return usageError(io, `${command}: ${clean}`, false);
     io.err(`claw-guard-price-check: ${command}: ${clean}`);
