@@ -133,7 +133,7 @@ export async function anchorJournal(journal: Journal, o: AnchorJournalOptions): 
   if (balance === 0n) {
     const a = o.signer.address;
     return refused(
-      `the anchor key ${a} holds no devnet SOL to pay the fee: get some from https://faucet.solana.com (devnet), or run: solana airdrop 1 ${a} --url devnet`,
+      `the anchor key ${a} holds no devnet SOL to pay the fee: request some for that address at https://faucet.solana.com (devnet; the RPC airdrop is closed)`,
     );
   }
 

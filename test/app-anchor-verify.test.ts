@@ -112,7 +112,7 @@ describe('anchor the journal head', () => {
     const b = await anchorJournal(await journalWithChecks(), { rpc: broke, signer, sleep: noSleep });
     expect(b).toEqual({
       kind: 'refused',
-      reason: `the anchor key ${signer.address} holds no devnet SOL to pay the fee: get some from https://faucet.solana.com (devnet), or run: solana airdrop 1 ${signer.address} --url devnet. Nothing was signed or sent.`,
+      reason: `the anchor key ${signer.address} holds no devnet SOL to pay the fee: request some for that address at https://faucet.solana.com (devnet; the RPC airdrop is closed). Nothing was signed or sent.`,
     });
     expect(broke.sent).toEqual([]);
   });
