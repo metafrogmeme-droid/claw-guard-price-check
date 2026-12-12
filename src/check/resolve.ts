@@ -10,7 +10,14 @@ import { knownToken, rawAmount } from '../tokens.js';
 import type { CheckRequest } from './pipeline.js';
 
 export class ResolveError extends Error {
-  constructor(message: string) {
+  /**
+   * @param lookup true when a data lookup failed (a Coingecko id or a token's decimals), false when the input
+   *   itself cannot be read.
+   */
+  constructor(
+    message: string,
+    readonly lookup = false,
+  ) {
     super(message);
     this.name = 'ResolveError';
   }
@@ -46,7 +53,7 @@ export async function resolveToken(name: string, coingecko: CoingeckoSource): Pr
   try {
     entry = (await coingecko.coin(typed)).value;
   } catch (e) {
-    throw new ResolveError(`the Coingecko id ${typed} could not be looked up: ${errorText(e)}`);
+    throw new ResolveError(`the Coingecko id ${typed} could not be looked up: ${errorText(e)}`, true);
   }
   if (entry.solana === undefined) throw new ResolveError(`Coingecko lists no Solana mint for ${typed}`);
   return {
@@ -90,7 +97,10 @@ async function decimals(
   } catch {
     // reported below: without decimals the size cannot be read
   }
-  throw new ResolveError(`the decimals of ${t.mint} are not known, so a size in whole tokens cannot be read`);
+  throw new ResolveError(
+    `the decimals of ${t.mint} are not known, so a size in whole tokens cannot be read`,
+    true,
+  );
 }
 
 const named = (t: ResolvedToken): string => (t.symbol === undefined ? t.mint : `${t.symbol} (${t.mint})`);

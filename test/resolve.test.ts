@@ -68,6 +68,15 @@ describe('resolving a token', () => {
         }),
     } as unknown as CoingeckoSource;
     await expect(resolveToken('bitcoin', noSolana)).rejects.toThrow(/lists no Solana mint for bitcoin/);
+    // a failed lookup says so, apart from input that cannot be read
+    const lookupOf = (p: Promise<unknown>): Promise<unknown> =>
+      p.then(
+        () => 'resolved',
+        (e: unknown) => (e instanceof ResolveError ? e.lookup : 'not a ResolveError'),
+      );
+    expect(await lookupOf(resolveToken('nope-no-such-coin', source))).toBe(true);
+    expect(await lookupOf(resolveToken('not a token!', source))).toBe(false);
+    expect(await lookupOf(resolveToken('bitcoin', noSolana))).toBe(false);
   });
 });
 
@@ -104,6 +113,11 @@ describe('building the swap', () => {
     const unknownMint = 'So11111111111111111111111111111111111111113';
     await expect(buildRequest({ token: unknownMint, size: '1', side: 'sell' }, source)).rejects.toThrow(
       /decimals of .* are not known/,
+    );
+    await expect(buildRequest({ token: unknownMint, size: '1', side: 'sell' }, source)).rejects.toMatchObject(
+      {
+        lookup: true,
+      },
     );
   });
 });
