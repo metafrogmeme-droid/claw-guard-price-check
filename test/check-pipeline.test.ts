@@ -87,7 +87,7 @@ describe('a check within every limit', () => {
 
   it('shows each figure with its source; Coingecko figures carry the credit, the quote does not', async () => {
     const r = await check(world());
-    expect(r.credit).toEqual(COINGECKO_CREDIT);
+    expect(r.credits).toEqual([COINGECKO_CREDIT]);
     const quote = figure(r, 'quote');
     expect(quote.value).toBe('50000000 in, 12190413 out, at least 12129460 out (raw units), slippage 50 bps');
     expect(quote.source).toBe(`jupiter GET ${orderPath(USDC_TSLAX)} at ${NOW} (live)`);
@@ -260,7 +260,7 @@ describe('checks that stop early', () => {
       const r = await check(c.w, c.request);
       expect(r.codes, c.code).toEqual([c.code]);
       expect(r.calls, c.code).toEqual([]);
-      expect(r.credit, c.code).toBeUndefined();
+      expect(r.credits, c.code).toEqual([]);
       expect(r.receipt.data['codes'], c.code).toEqual([c.code]);
     }
   });
@@ -288,7 +288,7 @@ describe('checks that stop early', () => {
       expect(r.codes.length).toBe(1);
       expect(['QUOTE_UNAVAILABLE', 'QUOTE_MISMATCH']).toContain(r.codes[0]);
       expect(coingeckoCalls(r.calls)).toEqual([]);
-      expect(r.credit).toBeUndefined();
+      expect(r.credits).toEqual([]);
     }
   });
 
@@ -585,6 +585,6 @@ describe('fixture sources', () => {
     expect(figure(r, 'price of the token sold').value).toBe('0.000006746080385 USD');
     expect(figure(r, 'trade size').value).toBe('2.077793 USD');
     expect(r.receipt.data['sizeUsd']).toBe('2.07779275858');
-    expect(r.credit).toEqual(COINGECKO_CREDIT);
+    expect(r.credits).toEqual([COINGECKO_CREDIT]);
   });
 });

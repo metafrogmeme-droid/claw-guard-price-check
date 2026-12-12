@@ -1,7 +1,7 @@
 // What a check found and what it showed. Findings are kept by rule code, in catalogue order; figures keep the
-// source each value came from, and the Coingecko credit wherever a value shows or is computed from Coingecko
-// data.
-import { COINGECKO_CREDIT, sourceLine, type Credit, type Sourced } from '../sourced.js';
+// source each value came from, and the credit of the data (Coingecko, GeckoTerminal, Pyth) wherever a value
+// shows or is computed from it.
+import { sourceLine, type Credit, type Sourced } from '../sourced.js';
 import { BLOCK_CODES, HOLD_CODES, type RuleCode } from './codes.js';
 
 export interface Finding {
@@ -15,7 +15,7 @@ export interface Figure {
   readonly value: string;
   /** Where the value came from: a request line (see sourceLine), "computed: ..." or the gate's own records. */
   readonly source: string;
-  /** Set when the value shows Coingecko data or is computed from it. */
+  /** Set when the value shows third-party data (Coingecko, GeckoTerminal, Pyth) or is computed from it. */
   readonly credit?: Credit;
 }
 
@@ -40,9 +40,18 @@ export class Report {
     );
   }
 
-  /** A figure computed from Coingecko data, saying how. */
-  computed(name: string, value: string, how: string): void {
-    this.#figures.push({ name, value, source: `computed: ${how}`, credit: COINGECKO_CREDIT });
+  /** A figure computed from third-party data, saying how, with the credit of that data. */
+  computed(name: string, value: string, how: string, credit: Credit | undefined): void {
+    const source = `computed: ${how}`;
+    this.#figures.push(credit === undefined ? { name, value, source } : { name, value, source, credit });
+  }
+
+  /** Each credit the figures carry, once, in order of first use. */
+  get credits(): Credit[] {
+    const seen = new Map<string, Credit>();
+    for (const f of this.#figures)
+      if (f.credit !== undefined && !seen.has(f.credit.url)) seen.set(f.credit.url, f.credit);
+    return [...seen.values()];
   }
 
   /** A figure from the gate itself (its clock or its journal). */

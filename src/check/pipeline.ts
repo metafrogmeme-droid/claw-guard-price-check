@@ -9,13 +9,20 @@ import { isSlippageBps, requestProblem } from '../quote/request.js';
 import { QuoteMismatchError, type QuoteRequest, type QuoteSource, type SwapQuote } from '../quote/types.js';
 import type { ReceiptLog } from '../receipts/journal.js';
 import type { Receipt } from '../receipts/receipt.js';
-import { COINGECKO_CREDIT, type Credit, type Sourced } from '../sourced.js';
+import type { Credit, Sourced } from '../sourced.js';
 import type { RuleCode } from './codes.js';
 import type { Ratio } from './decimal.js';
 import { exact, seconds } from './format.js';
 import { policyHash, type Policy } from './policy.js';
 import { Report, type Figure, type Finding } from './report.js';
-import { checkDailyCap, checkMarkets, checkQuote, type StockState } from './rules.js';
+import {
+  checkDailyCap,
+  checkMarkets,
+  checkQuote,
+  needsPoolList,
+  type PoolList,
+  type StockState,
+} from './rules.js';
 import { listedMints, stockFor, tokensWithSymbol } from './stock.js';
 import { checkLine, decide, type Outcome } from './wording.js';
 
@@ -37,8 +44,8 @@ export interface CheckResult {
   readonly codes: readonly RuleCode[];
   readonly findings: readonly Finding[];
   readonly figures: readonly Figure[];
-  /** Set when a figure shows Coingecko data. */
-  readonly credit?: Credit;
+  /** The credit of each third-party source a figure shows (Coingecko, GeckoTerminal, Pyth), once each. */
+  readonly credits: readonly Credit[];
   /** sha256 of the policy the check ran under. */
   readonly policyHash: string;
   readonly receipt: Receipt;
@@ -196,9 +203,24 @@ async function gather(
     return undefined;
   }
   const bought = markets.value.value.find((t) => t.address === request.outputMint);
-  const [info, stock] = await Promise.all([
+  // a token with no last trade time and no recent trade in its top pools: its pools list tells the price's age
+  const listed = [request.outputMint, request.inputMint].filter((mint) =>
+    needsPoolList(
+      markets.value.value.find((t) => t.address === mint),
+      markets.value,
+      policy,
+      now,
+    ),
+  );
+  const [info, stock, poolLists] = await Promise.all([
     attempt(() => coingecko.tokenInfo('solana', request.outputMint)),
     stockState(coingecko, bought, report),
+    Promise.all(
+      listed.map(async (mint): Promise<[string, PoolList]> => [
+        mint,
+        await attempt(() => coingecko.pools('solana', mint)),
+      ]),
+    ),
   ]);
   if (!info.ok) report.raise('DATA_UNAVAILABLE', info.error);
   return checkMarkets(
@@ -208,6 +230,7 @@ async function gather(
       markets: markets.value,
       info: info.ok ? info.value : undefined,
       stock,
+      poolLists: new Map(poolLists),
     },
     policy,
     now,
@@ -220,9 +243,14 @@ type Summary = Omit<CheckResult, 'policyHash' | 'receipt'>;
 function summarize(report: Report): Summary {
   const codes = report.codes;
   const outcome = decide(codes);
-  const figures = report.figures;
-  const summary = { line: checkLine(outcome), outcome, codes, findings: report.findings, figures };
-  return figures.some((f) => f.credit !== undefined) ? { ...summary, credit: COINGECKO_CREDIT } : summary;
+  return {
+    line: checkLine(outcome),
+    outcome,
+    codes,
+    findings: report.findings,
+    figures: report.figures,
+    credits: report.credits,
+  };
 }
 
 /** The receipt's payload: the request (cut short), the answer, and the trade size the daily cap adds up. */

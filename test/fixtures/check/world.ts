@@ -67,8 +67,17 @@ export interface WorldToken {
   reserveUsd: string | null;
   /** ISO time, whole seconds. */
   lastTradeAt: string | null;
-  pools: { address: string; createdAt: string | null }[];
+  /** The top pools, each with its trade counts by window key (m5 ... h24), when it reports any. */
+  pools: WorldPool[];
+  /** The answer to the token's pools list; its top pools when left out. */
+  poolList?: WorldPool[];
   info: TokenInfoSpec;
+}
+
+export interface WorldPool {
+  address: string;
+  createdAt: string | null;
+  trades?: Partial<Record<'m5' | 'm15' | 'm30' | 'h1' | 'h6' | 'h24', number>>;
 }
 
 export interface WorldAsset {
@@ -100,7 +109,27 @@ export interface World {
   prior: PriorCheck[];
 }
 
-const pool = (label: string, createdAt: string | null) => ({ address: address(label), createdAt });
+const pool = (label: string, createdAt: string | null): WorldPool => ({ address: address(label), createdAt });
+
+/** A pool of the world as the onchain API sends it. */
+function poolItem(t: WorldToken, p: WorldPool): unknown {
+  const transactions =
+    p.trades === undefined
+      ? undefined
+      : Object.fromEntries(Object.entries(p.trades).map(([k, n]) => [k, { buys: n, sells: 0 }]));
+  return {
+    id: `solana_${p.address}`,
+    type: 'pool',
+    attributes: {
+      address: p.address,
+      name: `${t.symbol} / USDC`,
+      pool_created_at: p.createdAt,
+      reserve_in_usd: t.reserveUsd,
+      transactions,
+    },
+    relationships: { dex: { data: { id: 'test-dex', type: 'dex' } } },
+  };
+}
 
 export function baseWorld(): World {
   return {
@@ -216,19 +245,7 @@ function tokensBody(w: World, addresses: readonly string[]): unknown {
       },
       relationships: { top_pools: { data: t.pools.map((p) => ({ id: `solana_${p.address}`, type: 'pool' })) } },
     })),
-    included: known.flatMap(([, t]) =>
-      t.pools.map((p) => ({
-        id: `solana_${p.address}`,
-        type: 'pool',
-        attributes: {
-          address: p.address,
-          name: `${t.symbol} / USDC`,
-          pool_created_at: p.createdAt,
-          reserve_in_usd: t.reserveUsd,
-        },
-        relationships: { dex: { data: { id: 'test-dex', type: 'dex' } } },
-      })),
-    ),
+    included: known.flatMap(([, t]) => t.pools.map((p) => poolItem(t, p))),
   };
 }
 
@@ -279,6 +296,11 @@ function coingecko(w: World, path: string): Response {
   const info = /^\/onchain\/networks\/solana\/tokens\/([^/?]+)\/info$/.exec(path);
   const infoToken = info?.[1] === undefined ? undefined : w.tokens[info[1]];
   if (info?.[1] !== undefined && infoToken !== undefined) return json(200, infoBody(w, info[1], infoToken));
+  const pools = /^\/onchain\/networks\/solana\/tokens\/([^/?]+)\/pools$/.exec(path);
+  const poolsToken = pools?.[1] === undefined ? undefined : w.tokens[pools[1]];
+  if (poolsToken !== undefined) {
+    return json(200, { data: (poolsToken.poolList ?? poolsToken.pools).map((p) => poolItem(poolsToken, p)) });
+  }
   if (path === '/rwas/list?asset_type=stock') return json(200, w.stocks.map((s) => ({ ...s, asset_type: 'stock' })));
   const rwa = /^\/rwas\/([a-z0-9-]+)\?tokens=true&tokenized_market_data=true$/.exec(path);
   const rwaAsset = rwa?.[1] === undefined ? undefined : w.assets[rwa[1]];
