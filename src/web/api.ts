@@ -25,7 +25,8 @@ export interface WebRequest {
 export interface WebResponse {
   readonly status: number;
   readonly headers: Readonly<Record<string, string>>;
-  readonly body: string;
+  /** Text, or the bytes of a file such as an image. */
+  readonly body: string | Uint8Array;
 }
 
 export interface WebContext {
@@ -33,8 +34,8 @@ export interface WebContext {
   readonly policy: Policy;
   readonly journal: Journal;
   readonly env: Readonly<Record<string, string | undefined>>;
-  /** The text of a file of web/ by name, or undefined when it is not there. */
-  readonly file: (name: string) => Promise<string | undefined>;
+  /** A file of web/ by name, as text or bytes, or undefined when it is not there. */
+  readonly file: (name: string) => Promise<string | Uint8Array | undefined>;
 }
 
 /** The web server's own journals, apart from the CLI's and the MCP server's. */
@@ -68,6 +69,11 @@ const FILES: ReadonlyMap<string, { readonly name: string; readonly type: string 
   ['/app.js', { name: 'app.js', type: 'text/javascript; charset=utf-8' }],
   ['/style.css', { name: 'style.css', type: 'text/css; charset=utf-8' }],
   ['/fixtures.json', { name: 'fixtures.json', type: 'application/json; charset=utf-8' }],
+  // the RUNECLAW brand files, copied byte for byte from the house repositories (PROVENANCE.md)
+  ['/assets/runeclaw-wordmark.png', { name: 'assets/runeclaw-wordmark.png', type: 'image/png' }],
+  ['/assets/runeclaw-mark-64.png', { name: 'assets/runeclaw-mark-64.png', type: 'image/png' }],
+  ['/assets/runeclaw-mark.png', { name: 'assets/runeclaw-mark.png', type: 'image/png' }],
+  ['/assets/runeclaw_owl_round.webp', { name: 'assets/runeclaw_owl_round.webp', type: 'image/webp' }],
 ]);
 
 const API_METHODS: ReadonlyMap<string, string> = new Map([

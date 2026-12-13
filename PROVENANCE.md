@@ -72,6 +72,23 @@ among them esbuild (MIT), which bundles the web page.
 `scripts/license-check.mjs` runs in CI and fails on any installed package under a GPL, AGPL or LGPL licence,
 or one that declares no licence.
 
+## Brand assets
+
+The RUNECLAW wordmark, rune mark and owl mascot in `web/assets/` are the RUNECLAW team's own brand files. They
+are copied byte for byte from the house repositories, not redrawn, recoloured or resized, and
+`test/web-brand.test.ts` checks each SHA-256.
+
+| File here | Source | SHA-256 |
+| --- | --- | --- |
+| `web/assets/runeclaw-wordmark.png` | `metafrogmeme-droid/keylease`, `apps/web/public/runeclaw/runeclaw-wordmark.png` | `20d37add139ef19f7b7faaa9c97319385fc5c2208fedffeeb6dfc58ecdfc9630` |
+| `web/assets/runeclaw-mark-64.png` | `metafrogmeme-droid/keylease`, `apps/web/public/runeclaw/runeclaw-mark-64.png` | `3d451f2cf24e34c587f947b58c69f5ba0d31360e29f45bcbc3058369ca817d55` |
+| `web/assets/runeclaw-mark.png` | `metafrogmeme-droid/keylease`, `apps/web/public/runeclaw/runeclaw-mark.png` | `947e28e97f01cca7a6ee81fb324cd39677bf065abb4bc4118a819335c51c8ed4` |
+| `web/assets/runeclaw_owl_round.webp` | `metafrogmeme-droid/001`, `app/public/mascot/runeclaw_owl_round.webp` | `a2547dc383bf308dc8250b07804581eace57b1c356a76c575b9fb6ffa8a0adc0` |
+
+`web/style.css` is written for this page. Its colours, and the values of its backdrop, card and button
+gradients, are the RUNECLAW design system's Theme A "Void" tokens, as KeyLease's `apps/web/app/rc-theme.css`
+and `rc-tokens.css` give them (KeyLease is MIT, Copyright (c) 2026 Patrick Baur (RUNECLAW)).
+
 ## MIT licence of claw-guard-perps-public
 
 ```

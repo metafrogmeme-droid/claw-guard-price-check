@@ -7,22 +7,41 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"
     />
+    <meta name="color-scheme" content="dark" />
     <title>Claw Guard Price Check</title>
+    <link rel="icon" type="image/png" href="assets/runeclaw-mark-64.png" />
     <link rel="stylesheet" href="style.css" />
     <script type="module" src="app.js"></script>
   </head>
   <body>
-    <header>
-      <h1>Claw Guard Price Check</h1>
-      <p>
-        Before an AI agent signs a Solana swap, this gate prices the token from Coingecko data and the Jupiter
-        quote, compares it with a reference price, applies the owner's limits, and answers with one line.
-      </p>
+    <header class="appbar">
+      <a class="brand" href="https://www.humanoid-traders.com">
+        <img src="assets/runeclaw-wordmark.png" width="150" height="28" alt="RUNECLAW" />
+      </a>
+      <span class="product">Claw Guard Price Check</span>
     </header>
+
+    <section class="hero">
+      <div class="hero-text">
+        <h1>Claw Guard Price Check</h1>
+        <p class="lead">
+          Before an AI agent signs a Solana swap, this gate prices the token from Coingecko data and the
+          Jupiter quote, compares it with a reference price, applies the owner's limits, and answers with one
+          line.
+        </p>
+      </div>
+      <img
+        class="mascot"
+        src="assets/runeclaw_owl_round.webp"
+        width="768"
+        height="768"
+        alt="RUNECLAW owl mascot"
+      />
+    </section>
 
     <main>
       <form id="check">
-        <fieldset>
+        <fieldset class="card">
           <legend>Swap to check</legend>
           <label for="scenario">Demo swap</label>
           <select id="scenario" name="scenario"></select>
@@ -31,7 +50,7 @@
           <label for="size">Size, in USDC</label>
           <input id="size" name="size" inputmode="decimal" autocomplete="off" required />
         </fieldset>
-        <fieldset id="source">
+        <fieldset id="source" class="card">
           <legend>Answer from</legend>
           <label class="choice"
             ><input type="radio" name="source" value="page" checked /> this page, on fixture data</label
@@ -42,29 +61,33 @@
             >)</label
           >
         </fieldset>
-        <button type="submit">Check</button>
-        <p id="status" role="status"></p>
+        <div class="actions">
+          <button type="submit">Check</button>
+          <p id="status" role="status"></p>
+        </div>
       </form>
 
-      <section id="answer" hidden aria-live="polite">
+      <section id="answer" class="card result" hidden aria-live="polite">
         <p id="line" class="line"></p>
         <p id="data" class="data"></p>
-        <p id="swap"></p>
+        <p id="swap" class="swap"></p>
         <div id="why-block">
           <h2>Why</h2>
           <ul id="why"></ul>
         </div>
         <h2>Figures</h2>
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">Figure</th>
-              <th scope="col">Value</th>
-              <th scope="col">Source</th>
-            </tr>
-          </thead>
-          <tbody id="figures"></tbody>
-        </table>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Figure</th>
+                <th scope="col">Value</th>
+                <th scope="col">Source</th>
+              </tr>
+            </thead>
+            <tbody id="figures"></tbody>
+          </table>
+        </div>
         <p id="credits" class="credits"></p>
         <p id="receipt" class="receipt"></p>
       </section>
@@ -80,6 +103,15 @@
         Read-only demo. On this page every answer is fixture data: Coingecko, GeckoTerminal and Jupiter
         answers recorded on 12 December 2026, checked under the default limits. It never signs or sends a
         swap.
+      </p>
+      <p class="built-by">
+        <img src="assets/runeclaw-wordmark.png" width="108" height="20" alt="" />
+        <span
+          >Built by the
+          <a href="https://www.humanoid-traders.com" target="_blank" rel="noopener noreferrer"
+            >RUNECLAW team</a
+          ></span
+        >
       </p>
     </footer>
   </body>
