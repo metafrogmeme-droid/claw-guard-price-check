@@ -198,6 +198,15 @@ describe('the page', () => {
   });
 });
 
+describe('the stylesheet', () => {
+  // label { display: block } is an author rule and beats the browser's [hidden] { display: none }, so the
+  // API choice showed on the static demo, where there is no API to answer it
+  it('hides whatever is hidden, whatever display another rule gives it', async () => {
+    const css = await readFile(join('web', 'style.css'), 'utf8');
+    expect(css).toMatch(/\[hidden\]\s*\{\s*display:\s*none\s*!important;?\s*\}/);
+  });
+});
+
 describe('server options', () => {
   it('reads --fixtures, --journal, --policy, --port and --host; binds to this machine by default', () => {
     expect(webOptions([])).toEqual({

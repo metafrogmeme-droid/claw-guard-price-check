@@ -19,6 +19,10 @@
     --blocked: #ff7b6e;
   }
 }
+/* An author rule such as label { display: block } beats the browser's own [hidden] { display: none }. */
+[hidden] {
+  display: none !important;
+}
 body {
   margin: 0 auto;
   max-width: 60rem;
