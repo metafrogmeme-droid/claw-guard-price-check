@@ -5,3 +5,6 @@ runs/
 # Recorded API answers are kept byte for byte as the recorder wrote them.
 fixtures/
 *.md
+# built by pnpm web:build
+web/app.js
+web/fixtures.json

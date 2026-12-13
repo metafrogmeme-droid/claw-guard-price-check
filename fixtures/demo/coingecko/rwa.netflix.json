@@ -1,0 +1,162 @@
+{
+  "_fixture": {
+    "provider": "coingecko",
+    "origin": "live-recording",
+    "source": "https://api.coingecko.com/api/v3",
+    "request": "GET /rwas/netflix?tokens=true&tokenized_market_data=true",
+    "recordedAt": "2026-12-12T17:24:41.901Z",
+    "note": "The real-world asset netflix with its tokens and their market price. Keyless."
+  },
+  "body": {
+    "id": "netflix",
+    "symbol": "nflx",
+    "name": "Netflix",
+    "asset_type": "stock",
+    "image": {
+      "thumb": "https://coin-images.coingecko.com/coins/images/55632/thumb/Ticker_NFLX__Company_Name_Netflix_Inc.__size_200x200_2x.png?1746862692",
+      "small": "https://coin-images.coingecko.com/coins/images/55632/small/Ticker_NFLX__Company_Name_Netflix_Inc.__size_200x200_2x.png?1746862692",
+      "large": "https://coin-images.coingecko.com/coins/images/55632/large/Ticker_NFLX__Company_Name_Netflix_Inc.__size_200x200_2x.png?1746862692"
+    },
+    "web_slug": "netflix",
+    "tokens": [
+      {
+        "id": "netflix-xstock",
+        "symbol": "nflxx",
+        "name": "Netflix xStock",
+        "platforms": {
+          "arbitrum-one": "0xa6a65ac27e76cd53cb790473e4345c46e5ebf961",
+          "solana": "XsEH7wWfJJu2ZT3UCFeVfALnVA6CP5ur7Ee11KmzVpL",
+          "binance-smart-chain": "0xa6a65ac27e76cd53cb790473e4345c46e5ebf961",
+          "ethereum": "0xa6a65ac27e76cd53cb790473e4345c46e5ebf961"
+        },
+        "issuer_details": {
+          "id": "xstocks-ecosystem",
+          "name": "xStocks"
+        }
+      },
+      {
+        "id": "netflix-bstocks-tokenized-stock",
+        "symbol": "nflxb",
+        "name": "Netflix (bStocks Tokenized Stock)",
+        "platforms": {
+          "binance-smart-chain": "0xd6829ea836b6fa224d099d40e54b31262f874631"
+        },
+        "issuer_details": {
+          "id": "bstocks-ecosystem",
+          "name": "BTech Holdings Limited"
+        }
+      },
+      {
+        "id": "netflix-ondo-tokenized-stock",
+        "symbol": "nflxon",
+        "name": "Netflix (Ondo Tokenized Stock)",
+        "platforms": {
+          "ethereum": "0x032dec3372f25c41ea8054b4987a7c4832cdb338",
+          "binance-smart-chain": "0x7048f5227b032326cc8dbc53cf3fddd947a2c757",
+          "hyperevm": "0x81ebb420a81855f1bf1b0ff95eca9d3bd736ea89",
+          "solana": "g4KnPrxPLeeKkwvDmZFMtYQPM64eHeShbD55vK6ondo"
+        },
+        "issuer_details": {
+          "id": "ondo-tokenized-assets",
+          "name": "Ondo Finance"
+        }
+      },
+      {
+        "id": "netflix-rstock",
+        "symbol": "rnflx",
+        "name": "Netflix Tokenized Stock (Reality)",
+        "platforms": {
+          "arbitrum-one": "0xbe77f3af2bbf537defc7e3f946ffc417bb73c540",
+          "morph-l2": "0x26a1b52d2da89d5cef1da6f4de751d75001c31da"
+        },
+        "issuer_details": {
+          "id": "reality-ecosystem",
+          "name": "Reality"
+        }
+      },
+      {
+        "id": "netflix-robinhood-tokenized-stock",
+        "symbol": "nflx",
+        "name": "Netflix • Robinhood Token",
+        "platforms": {
+          "robinhood": "0xe0444ef8bf4ed74f74fd73686e2ddf4c1c5591e8"
+        },
+        "issuer_details": {
+          "id": "robinhood-chain-stocks-ecosystem",
+          "name": "Robinhood Assets (Jersey) Limited"
+        }
+      },
+      {
+        "id": "netflix-inc-coinbase-tokenized-stock",
+        "symbol": "nflxc",
+        "name": "Netflix Inc (Coinbase Tokenized Stock)",
+        "platforms": {
+          "base": "0xb20000000000000000000058b8c947e44011dfe6"
+        },
+        "issuer_details": {
+          "id": "coinbase-ecosystem",
+          "name": "Coinbase"
+        }
+      },
+      {
+        "id": "netflix-securitize-tokenized-stock",
+        "symbol": "nflx",
+        "name": "Netflix (Securitize Tokenized Stock)",
+        "platforms": {
+          "solana": "3i57nfnGeTccVgPfNG2PGAkdH7Mfs81mG2CwijtBTbcX"
+        },
+        "issuer_details": {
+          "id": "securitize-ecosystem",
+          "name": "Securitize"
+        }
+      },
+      {
+        "id": "netflix-dinari-tokenized-stock",
+        "symbol": "nflx",
+        "name": "Netflix (Dinari Tokenized Stock)",
+        "platforms": {
+          "ethereum": "0xc4c29b8cf6fc1cd975d7df3442b4487fe73ba928",
+          "base": "0x35c6fc86f413a48157e7d1785bf209b07f4e5110",
+          "arbitrum-one": "0x3ad63b3c0ea6d7a093ff98fde040baddc389ecdc",
+          "avalanche": "0x8594968fd6cd9560decd47894a8464422fab958a"
+        },
+        "issuer_details": {
+          "id": "dinari-ecosystem",
+          "name": "Dinari"
+        }
+      },
+      {
+        "id": "wrapped-netflix-xstock",
+        "symbol": "wnflxx",
+        "name": "Wrapped Netflix xStock",
+        "platforms": {
+          "arbitrum-one": "0xfe0d2545f9e7f3678cb35ed3cdf70488c5570d11"
+        },
+        "issuer_details": {
+          "id": "xstocks-ecosystem",
+          "name": "xStocks"
+        }
+      }
+    ],
+    "tokenized_market_data": {
+      "current_price": 62.27184861282916,
+      "market_cap": 6533397.737570437,
+      "total_volume": 2014798.6145067154,
+      "high_24h": 62.524458896695876,
+      "low_24h": 60.69403469424343,
+      "price_change_24h": 1.5778139185857327,
+      "price_change_percentage_24h": 2.59962,
+      "market_cap_change_24h": 141430.19915858284,
+      "market_cap_change_percentage_24h": 2.21262,
+      "last_updated": "2026-12-12T17:23:20Z",
+      "price_change_percentage_1h_in_currency": -0.0693,
+      "price_change_percentage_24h_in_currency": 2.59962,
+      "price_change_percentage_7d_in_currency": 7.74427,
+      "price_change_percentage_14d_in_currency": 2.89476,
+      "price_change_percentage_30d_in_currency": -1.84484,
+      "price_change_percentage_200d_in_currency": -30.30514,
+      "price_change_percentage_1y_in_currency": -34.17745
+    },
+    "last_updated": "2026-12-12T17:23:20Z"
+  }
+}

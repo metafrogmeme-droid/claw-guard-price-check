@@ -1,0 +1,131 @@
+{
+  "_fixture": {
+    "provider": "coingecko",
+    "origin": "live-recording",
+    "source": "https://api.coingecko.com/api/v3",
+    "request": "GET /coins/tesla-xstock?localization=false&tickers=false&market_data=false&community_data=false&developer_data=false&sparkline=false",
+    "recordedAt": "2026-12-12T17:23:59.035Z",
+    "note": "The coin entry of tesla-xstock, for its Solana mint. Keyless."
+  },
+  "body": {
+    "id": "tesla-xstock",
+    "symbol": "tslax",
+    "name": "Tesla xStock",
+    "web_slug": "tesla-xstock",
+    "asset_platform_id": "arbitrum-one",
+    "platforms": {
+      "arbitrum-one": "0x8ad3c73f833d3f9a523ab01476625f269aeb7cf0",
+      "mantle": "0x8ad3c73f833d3f9a523ab01476625f269aeb7cf0",
+      "ethereum": "0x8ad3c73f833d3f9a523ab01476625f269aeb7cf0",
+      "binance-smart-chain": "0x8ad3c73f833d3f9a523ab01476625f269aeb7cf0",
+      "solana": "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB",
+      "the-open-network": "EQB4IwqWZPUczntdry8vSN2tsJKt-9F7iIb7gEFREYYOB563"
+    },
+    "detail_platforms": {
+      "arbitrum-one": {
+        "decimal_place": 18,
+        "contract_address": "0x8ad3c73f833d3f9a523ab01476625f269aeb7cf0",
+        "geckoterminal_url": "https://www.geckoterminal.com/arbitrum/tokens/0x8ad3c73f833d3f9a523ab01476625f269aeb7cf0"
+      },
+      "mantle": {
+        "decimal_place": 18,
+        "contract_address": "0x8ad3c73f833d3f9a523ab01476625f269aeb7cf0",
+        "geckoterminal_url": "https://www.geckoterminal.com/mantle/tokens/0x8ad3c73f833d3f9a523ab01476625f269aeb7cf0"
+      },
+      "ethereum": {
+        "decimal_place": 18,
+        "contract_address": "0x8ad3c73f833d3f9a523ab01476625f269aeb7cf0",
+        "geckoterminal_url": "https://www.geckoterminal.com/eth/tokens/0x8ad3c73f833d3f9a523ab01476625f269aeb7cf0"
+      },
+      "binance-smart-chain": {
+        "decimal_place": 18,
+        "contract_address": "0x8ad3c73f833d3f9a523ab01476625f269aeb7cf0",
+        "geckoterminal_url": "https://www.geckoterminal.com/bsc/tokens/0x8ad3c73f833d3f9a523ab01476625f269aeb7cf0"
+      },
+      "solana": {
+        "decimal_place": 8,
+        "contract_address": "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB",
+        "geckoterminal_url": "https://www.geckoterminal.com/solana/tokens/XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB"
+      },
+      "the-open-network": {
+        "decimal_place": 8,
+        "contract_address": "EQB4IwqWZPUczntdry8vSN2tsJKt-9F7iIb7gEFREYYOB563",
+        "geckoterminal_url": "https://www.geckoterminal.com/ton/tokens/EQB4IwqWZPUczntdry8vSN2tsJKt-9F7iIb7gEFREYYOB563"
+      }
+    },
+    "block_time_in_minutes": 0,
+    "hashing_algorithm": null,
+    "categories": [
+      "Tokenized Assets",
+      "BNB Chain Ecosystem",
+      "Solana Ecosystem",
+      "Arbitrum Ecosystem",
+      "Tokenized Stocks",
+      "Ethereum Ecosystem",
+      "Real World Assets (RWA)",
+      "Mantle Ecosystem",
+      "TON Ecosystem",
+      "BackedFi xStocks Ecosystem"
+    ],
+    "preview_listing": false,
+    "public_notice": null,
+    "additional_notices": [],
+    "description": {
+      "en": "\"For too long, investing has come with barriers. Borders. Brokers. Limitations. It’s been complicated, costly, and — for millions — out of reach. xStocks were created to change that.\n\nxStocks are tokenized stocks. They’re backed 1:1 by the underlying assets, composable with DeFi protocols, compliant with EU regulations, accessible to non-US users, and provide a legal claim to the value of the stock.\n\nxStocks enable easy access to 57 US Stocks and ETFs to regular users through top centralized and decentralized exchanges, and can be integrated with other DeFi protocols like any other token.\""
+    },
+    "links": {
+      "homepage": [
+        "https://xstocks.com/",
+        "https://backed.fi/",
+        "https://assets.backed.fi/"
+      ],
+      "whitepaper": "https://docs.backed.fi/",
+      "blockchain_site": [
+        "https://www.arbiscan.io/token/0x8ad3c73f833d3f9a523ab01476625f269aeb7cf0",
+        "https://intel.arkm.com/explorer/token/tesla-xstock ",
+        "https://arbiscan.io/token/0x8ad3c73f833d3f9a523ab01476625f269aeb7cf0",
+        "https://solscan.io/token/XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB",
+        "https://bscscan.com/token/0x8ad3c73f833d3f9a523ab01476625f269aeb7cf0",
+        "https://binplorer.com/address/0x8ad3c73f833d3f9a523ab01476625f269aeb7cf0",
+        "https://etherscan.io/token/0x8ad3c73f833d3f9a523ab01476625f269aeb7cf0",
+        "https://ethplorer.io/address/0x8ad3c73f833d3f9a523ab01476625f269aeb7cf0",
+        "https://intel.arkm.com/explorer/token/tesla-xstock",
+        "https://tonscan.org/address/EQB4IwqWZPUczntdry8vSN2tsJKt-9F7iIb7gEFREYYOB563"
+      ],
+      "official_forum_url": [],
+      "chat_url": [],
+      "announcement_url": [],
+      "snapshot_url": null,
+      "twitter_screen_name": "xStocksFi",
+      "facebook_username": "",
+      "bitcointalk_thread_identifier": null,
+      "telegram_channel_identifier": "xstocksfi",
+      "subreddit_url": null,
+      "repos_url": {
+        "github": [],
+        "bitbucket": []
+      }
+    },
+    "image": {
+      "thumb": "https://coin-images.coingecko.com/coins/images/55638/thumb/Ticker_TSLA__Company_Name_Tesla_Inc.__size_200x200_2x.png?1746863299",
+      "small": "https://coin-images.coingecko.com/coins/images/55638/small/Ticker_TSLA__Company_Name_Tesla_Inc.__size_200x200_2x.png?1746863299",
+      "large": "https://coin-images.coingecko.com/coins/images/55638/large/Ticker_TSLA__Company_Name_Tesla_Inc.__size_200x200_2x.png?1746863299"
+    },
+    "country_origin": "",
+    "genesis_date": null,
+    "listing_price": null,
+    "listing_currency": null,
+    "listing_timestamp": null,
+    "listing_source": null,
+    "listing_source_url": null,
+    "contract_address": "0x8ad3c73f833d3f9a523ab01476625f269aeb7cf0",
+    "has_supply_breakdown": false,
+    "sentiment_votes_up_percentage": 50,
+    "sentiment_votes_down_percentage": 50,
+    "watchlist_portfolio_users": 2441,
+    "market_cap_rank": 339,
+    "market_cap_rank_with_rehypothecated": 459,
+    "status_updates": [],
+    "last_updated": "2026-12-12T17:21:48.000Z"
+  }
+}

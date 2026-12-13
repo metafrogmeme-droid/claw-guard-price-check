@@ -10,6 +10,7 @@ describe('keys in tests', () => {
     expect(Object.keys(STUB_KEYS).sort()).toEqual([
       'COINGECKO_API_KEY',
       'JUPITER_API_KEY',
+      'PYTH_API_KEY',
       'SOLANA_ANCHOR_SECRET_KEY',
     ]);
     for (const [name, stub] of Object.entries(STUB_KEYS)) expect(process.env[name], name).toBe(stub);

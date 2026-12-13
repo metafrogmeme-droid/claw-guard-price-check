@@ -35,6 +35,14 @@ export interface Policy {
   readonly newTokenHours: number;
   /** STOCK_PRICE_GAP_TOO_WIDE: paying more than this percentage above the stock token's market price. */
   readonly stockPriceGapBlockPct: number;
+  /**
+   * STOCK_REFERENCE_UNAVAILABLE: the Pyth price of the stock is older than this many seconds while its market
+   * is open, or this many hours while it is closed (the last close stands until the next open).
+   */
+  readonly stockReferenceMaxAgeSeconds: number;
+  readonly stockReferenceClosedMaxAgeHours: number;
+  /** STOCK_REFERENCE_DISAGREES: Coingecko's price of the stock token and Pyth's stock price differ by more. */
+  readonly stockReferenceDisagreePct: number;
   /** TRADE_SIZE_ABOVE_OK and TRADE_SIZE_CAP: a trade worth more than these USD amounts. */
   readonly tradeSizeNeedsOkUsd: number;
   readonly tradeSizeBlockUsd: number;
@@ -61,6 +69,9 @@ export const DEFAULT_POLICY: Policy = {
   holdersTop10BlockPct: 80,
   newTokenHours: 24,
   stockPriceGapBlockPct: 2,
+  stockReferenceMaxAgeSeconds: 300,
+  stockReferenceClosedMaxAgeHours: 96,
+  stockReferenceDisagreePct: 2,
   tradeSizeNeedsOkUsd: 250,
   tradeSizeBlockUsd: 1000,
   dailySizeBlockUsd: 5000,
@@ -150,6 +161,19 @@ export function parsePolicy(value: unknown): Policy {
     holdersTop10BlockPct: limit('holdersTop10BlockPct', get('holdersTop10BlockPct'), 100),
     newTokenHours: wholeNumber('newTokenHours', get('newTokenHours'), 0, 8760),
     stockPriceGapBlockPct: limit('stockPriceGapBlockPct', get('stockPriceGapBlockPct'), 100),
+    stockReferenceMaxAgeSeconds: wholeNumber(
+      'stockReferenceMaxAgeSeconds',
+      get('stockReferenceMaxAgeSeconds'),
+      1,
+      86_400,
+    ),
+    stockReferenceClosedMaxAgeHours: wholeNumber(
+      'stockReferenceClosedMaxAgeHours',
+      get('stockReferenceClosedMaxAgeHours'),
+      1,
+      720,
+    ),
+    stockReferenceDisagreePct: limit('stockReferenceDisagreePct', get('stockReferenceDisagreePct'), 100),
     tradeSizeNeedsOkUsd: limit('tradeSizeNeedsOkUsd', get('tradeSizeNeedsOkUsd')),
     tradeSizeBlockUsd: limit('tradeSizeBlockUsd', get('tradeSizeBlockUsd')),
     dailySizeBlockUsd: limit('dailySizeBlockUsd', get('dailySizeBlockUsd')),

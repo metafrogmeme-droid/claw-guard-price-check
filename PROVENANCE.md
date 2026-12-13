@@ -56,14 +56,21 @@ require, the client pattern of the earlier `001` project is used as a concept on
 - Coingecko API data is credited wherever it is shown, with a "Powered by Coingecko API" line that links to
   https://www.coingecko.com/en/api, as the Coingecko attribution guide asks. Data from any other provider is
   never credited to Coingecko.
+- Coingecko's onchain data read without a key from GeckoTerminal's public API is credited "On-chain data
+  provided by GeckoTerminal", linked to https://www.geckoterminal.com.
 - Swap quotes come from the Jupiter Swap API and are labelled as Jupiter quotes.
+- Stock reference prices come from Pyth Network's Hermes service and are credited to Pyth.
 - Recorded fixtures in `fixtures/` say where each answer came from and whether it is a live recording or an
   example taken from the provider's public API reference.
 
 ## Dependencies
 
-Development dependencies only so far. `scripts/license-check.mjs` runs in CI and fails on any installed
-package under a GPL, AGPL or LGPL licence, or one that declares no licence.
+One runtime dependency: `@modelcontextprotocol/sdk` 1.32.2 (MIT), the official MCP TypeScript SDK, for the
+stdio server. Only its server, its stdio transport and its request schemas are used; its HTTP transports are
+not. Its own dependencies are under MIT, ISC or BSD licences. Everything else is a development dependency,
+among them esbuild (MIT), which bundles the web page.
+`scripts/license-check.mjs` runs in CI and fails on any installed package under a GPL, AGPL or LGPL licence,
+or one that declares no licence.
 
 ## MIT licence of claw-guard-perps-public
 

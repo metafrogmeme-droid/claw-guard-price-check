@@ -8,14 +8,23 @@ import { callerQuote } from '../quote/caller.js';
 import { isSlippageBps, requestProblem } from '../quote/request.js';
 import { QuoteMismatchError, type QuoteRequest, type QuoteSource, type SwapQuote } from '../quote/types.js';
 import type { ReceiptLog } from '../receipts/journal.js';
+import { usFeed, type PythSource } from '../reference/pyth.js';
 import type { Receipt } from '../receipts/receipt.js';
-import { COINGECKO_CREDIT, type Credit, type Sourced } from '../sourced.js';
+import type { Credit, Sourced } from '../sourced.js';
 import type { RuleCode } from './codes.js';
 import type { Ratio } from './decimal.js';
 import { exact, seconds } from './format.js';
 import { policyHash, type Policy } from './policy.js';
 import { Report, type Figure, type Finding } from './report.js';
-import { checkDailyCap, checkMarkets, checkQuote, type StockState } from './rules.js';
+import {
+  checkDailyCap,
+  checkMarkets,
+  checkQuote,
+  needsPoolList,
+  type PoolList,
+  type StockReference,
+  type StockState,
+} from './rules.js';
 import { listedMints, stockFor, tokensWithSymbol } from './stock.js';
 import { checkLine, decide, type Outcome } from './wording.js';
 
@@ -37,8 +46,8 @@ export interface CheckResult {
   readonly codes: readonly RuleCode[];
   readonly findings: readonly Finding[];
   readonly figures: readonly Figure[];
-  /** Set when a figure shows Coingecko data. */
-  readonly credit?: Credit;
+  /** The credit of each third-party source a figure shows (Coingecko, GeckoTerminal, Pyth), once each. */
+  readonly credits: readonly Credit[];
   /** sha256 of the policy the check ran under. */
   readonly policyHash: string;
   readonly receipt: Receipt;
@@ -48,9 +57,13 @@ export interface CheckDeps {
   readonly policy: Policy;
   readonly quotes: QuoteSource;
   readonly coingecko: CoingeckoSource;
+  /** Pyth, for the stock price behind a listed stock token. */
+  readonly pyth: PythSource;
   readonly journal: ReceiptLog;
   /** The check's clock. */
   readonly now?: () => Date;
+  /** What the data is when it is not live ("fixture data"); kept in the receipt. Undefined for live data. */
+  readonly label?: string | undefined;
 }
 
 /** How far ahead of the gate's clock a caller's quote may be dated: clocks drift a little. */
@@ -157,6 +170,19 @@ async function stockState(
   };
 }
 
+/** Pyth's US feed of a listed stock token's stock, and its latest price; or why there is none. */
+async function stockReference(pyth: PythSource, stock: StockState): Promise<StockReference | undefined> {
+  if (stock.kind !== 'listed') return undefined;
+  const ticker = stock.stock.symbol.toUpperCase();
+  const feeds = await attempt(() => pyth.feeds(ticker));
+  if (!feeds.ok) return { ok: false, why: feeds.error };
+  const feed = usFeed(feeds.value.value, ticker);
+  if (feed === undefined) return { ok: false, why: `Pyth has no Equity.US.${ticker}/USD feed` };
+  const price = await attempt(() => pyth.latest(feed.id));
+  if (!price.ok) return { ok: false, why: price.error };
+  return { ok: true, feeds: feeds.value, feed, price: price.value };
+}
+
 /** Everything before the daily cap. Returns the trade size in USD when the check got that far and knows it. */
 async function gather(
   request: CheckRequest,
@@ -196,11 +222,27 @@ async function gather(
     return undefined;
   }
   const bought = markets.value.value.find((t) => t.address === request.outputMint);
-  const [info, stock] = await Promise.all([
+  // a token with no last trade time and no recent trade in its top pools: its pools list tells the price's age
+  const listed = [request.outputMint, request.inputMint].filter((mint) =>
+    needsPoolList(
+      markets.value.value.find((t) => t.address === mint),
+      markets.value,
+      policy,
+      now,
+    ),
+  );
+  const [info, stock, poolLists] = await Promise.all([
     attempt(() => coingecko.tokenInfo('solana', request.outputMint)),
     stockState(coingecko, bought, report),
+    Promise.all(
+      listed.map(async (mint): Promise<[string, PoolList]> => [
+        mint,
+        await attempt(() => coingecko.pools('solana', mint)),
+      ]),
+    ),
   ]);
   if (!info.ok) report.raise('DATA_UNAVAILABLE', info.error);
+  const reference = await stockReference(deps.pyth, stock);
   return checkMarkets(
     {
       request: asked,
@@ -208,6 +250,8 @@ async function gather(
       markets: markets.value,
       info: info.ok ? info.value : undefined,
       stock,
+      poolLists: new Map(poolLists),
+      ...(reference === undefined ? {} : { reference }),
     },
     policy,
     now,
@@ -220,15 +264,26 @@ type Summary = Omit<CheckResult, 'policyHash' | 'receipt'>;
 function summarize(report: Report): Summary {
   const codes = report.codes;
   const outcome = decide(codes);
-  const figures = report.figures;
-  const summary = { line: checkLine(outcome), outcome, codes, findings: report.findings, figures };
-  return figures.some((f) => f.credit !== undefined) ? { ...summary, credit: COINGECKO_CREDIT } : summary;
+  return {
+    line: checkLine(outcome),
+    outcome,
+    codes,
+    findings: report.findings,
+    figures: report.figures,
+    credits: report.credits,
+  };
 }
 
 /** The receipt's payload: the request (cut short), the answer, and the trade size the daily cap adds up. */
-function receiptData(request: CheckRequest, s: Summary, size: Ratio | undefined): Record<string, unknown> {
+function receiptData(
+  request: CheckRequest,
+  s: Summary,
+  size: Ratio | undefined,
+  label: string | undefined,
+): Record<string, unknown> {
   const slippage = request.slippageBps;
   return {
+    ...(label === undefined ? {} : { data: label }),
     request: {
       inputMint: brief(request.inputMint, MAX_REQUEST_FIELD),
       outputMint: brief(request.outputMint, MAX_REQUEST_FIELD),
@@ -257,7 +312,11 @@ export async function runCheck(request: CheckRequest, deps: CheckDeps): Promise<
   const hash = policyHash(deps.policy);
   const receipt = await deps.journal.appendWith((receipts) => {
     if (size !== undefined) checkDailyCap(receipts, size, deps.policy, now, report);
-    return { kind: 'check', policyHash: hash, data: receiptData(request, summarize(report), size) };
+    return {
+      kind: 'check',
+      policyHash: hash,
+      data: receiptData(request, summarize(report), size, deps.label),
+    };
   });
   return { ...summarize(report), policyHash: hash, receipt };
 }

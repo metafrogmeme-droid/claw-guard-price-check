@@ -1,0 +1,30 @@
+{
+  "_fixture": {
+    "provider": "pyth",
+    "origin": "live-recording",
+    "source": "https://hermes.pyth.network",
+    "request": "GET /v2/price_feeds?query=NFLX&asset_type=equity",
+    "recordedAt": "2026-12-12T17:24:43.081Z",
+    "note": "Pyth's equity price feeds for NFLX. Keyless."
+  },
+  "body": [
+    {
+      "id": "8376cfd7ca8bcdf372ced05307b24dced1f15b1afafdeff715664598f15a3dd2",
+      "market_hours": {
+        "is_open": false,
+        "next_open": 1797258600,
+        "next_close": 1797282000
+      },
+      "attributes": {
+        "asset_type": "Equity",
+        "description": "NETFLIX INC / US DOLLAR",
+        "display_symbol": "NFLX",
+        "nasdaq_symbol": "NFLX",
+        "quote_currency": "USD",
+        "schedule": "America/New_York;0930-1600,0930-1600,0930-1600,0930-1600,0930-1600,C,C;0907/C,1126/C,1127/0930-1300,1224/0930-1300,1225/C,0101/C,0118/C,0215/C,0326/C,0531/C,0618/C,0705/C",
+        "symbol": "Equity.US.NFLX/USD",
+        "min_channel": "fixed_rate@200ms"
+      }
+    }
+  ]
+}

@@ -11,6 +11,7 @@ export const STUB_KEYS = {
   COINGECKO_API_KEY: stub('coingecko'),
   JUPITER_API_KEY: stub('jupiter'),
   SOLANA_ANCHOR_SECRET_KEY: stub('anchor'),
+  PYTH_API_KEY: stub('pyth'),
 } as const;
 
 for (const [name, value] of Object.entries(STUB_KEYS)) process.env[name] = value;

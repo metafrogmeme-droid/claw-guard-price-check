@@ -1,0 +1,64 @@
+{
+  "_fixture": {
+    "provider": "geckoterminal",
+    "origin": "live-recording",
+    "source": "https://api.geckoterminal.com/api/v2",
+    "request": "GET /networks/solana/tokens/NFLX7qV57zuVxCoHy3s1jiGZyALraLNwttbxdvmYJLJ/info",
+    "recordedAt": "2026-12-12T17:24:37.722Z",
+    "note": "Holders and security flags of the token bought (scenario stock-lookalike). Keyless."
+  },
+  "body": {
+    "data": {
+      "id": "solana_NFLX7qV57zuVxCoHy3s1jiGZyALraLNwttbxdvmYJLJ",
+      "type": "token",
+      "attributes": {
+        "address": "NFLX7qV57zuVxCoHy3s1jiGZyALraLNwttbxdvmYJLJ",
+        "name": "Netflix - Backpack Securities",
+        "symbol": "NFLX",
+        "decimals": 6,
+        "image_url": null,
+        "image": {
+          "thumb": null,
+          "small": null,
+          "large": null
+        },
+        "banner_image_url": null,
+        "coingecko_coin_id": null,
+        "websites": [],
+        "discord_url": null,
+        "farcaster_url": null,
+        "zora_url": null,
+        "telegram_handle": null,
+        "twitter_handle": null,
+        "description": "Netflix's relatively simple business model involves only one business, its streaming service. It has the biggest television entertainment subscriber base in both the United States and the collective international market, with more than 300 million subscribers globally. Netflix has exposure to nearly the entire global population outside of China. The firm has traditionally avoided a regular slate of live programming or sports content, instead focusing on on-demand access to episodic television, movies, and documentaries. The firm introduced ad-supported subscription plans in 2022, giving the firm exposure to the advertising market in addition to the subscription fees that have historically accounted for nearly all its revenue.",
+        "gt_score": 62.18181818181818,
+        "gt_score_details": {
+          "pool": 48.571,
+          "transaction": 64,
+          "creation": 100,
+          "info": 20,
+          "holders": 80
+        },
+        "gt_verified": false,
+        "categories": [],
+        "gt_category_ids": [],
+        "holders": {
+          "count": 7247,
+          "distribution_percentage": {
+            "top_10": "66.7157",
+            "11_20": "10.3719",
+            "21_40": "11.2243",
+            "rest": "11.6881"
+          },
+          "last_updated": "2026-12-12T17:21:08Z"
+        },
+        "mint_authority": null,
+        "freeze_authority": null,
+        "is_honeypot": "unknown",
+        "is_nsfw": false,
+        "developer_address": null,
+        "developer_holding_percentage": null
+      }
+    }
+  }
+}

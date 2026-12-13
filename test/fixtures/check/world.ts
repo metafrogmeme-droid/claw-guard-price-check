@@ -16,10 +16,13 @@ import { join } from 'node:path';
 import { runCheck, type CheckRequest, type CheckResult } from '../../../src/check/pipeline.js';
 import { parsePolicy } from '../../../src/check/policy.js';
 import { coingeckoClient, coingeckoConfig } from '../../../src/coingecko/client.js';
+import { STUB_KEYS } from '../../../test-setup/stub-keys.js';
 import { JUPITER_ROOT, jupiterQuoteSource, orderPath } from '../../../src/quote/jupiter.js';
 import type { QuoteSource } from '../../../src/quote/types.js';
 import type { CoingeckoSource } from '../../../src/coingecko/types.js';
 import { Journal } from '../../../src/receipts/journal.js';
+import { pythSource, type PythSource } from '../../../src/reference/pyth.js';
+import { HERMES_ROOT } from '../../../src/reference/requests.js';
 import { ZERO_HASH } from '../../../src/receipts/receipt.js';
 import { b58 } from '../solana/wire.js';
 
@@ -66,8 +69,17 @@ export interface WorldToken {
   reserveUsd: string | null;
   /** ISO time, whole seconds. */
   lastTradeAt: string | null;
-  pools: { address: string; createdAt: string | null }[];
+  /** The top pools, each with its trade counts by window key (m5 ... h24), when it reports any. */
+  pools: WorldPool[];
+  /** The answer to the token's pools list; its top pools when left out. */
+  poolList?: WorldPool[];
   info: TokenInfoSpec;
+}
+
+export interface WorldPool {
+  address: string;
+  createdAt: string | null;
+  trades?: Partial<Record<'m5' | 'm15' | 'm30' | 'h1' | 'h6' | 'h24', number>>;
 }
 
 export interface WorldAsset {
@@ -75,6 +87,16 @@ export interface WorldAsset {
   name: string;
   price: number | null;
   tokens: { id: string; symbol: string; solana?: string }[];
+}
+
+/** A Pyth US equity feed of the world, by ticker. */
+export interface WorldPyth {
+  id: string;
+  /** Whether Hermes says the market is open; null: it does not say. */
+  open: boolean | null;
+  /** The price in USD, up to 5 decimals; null: Hermes has no price for it. */
+  price: string | null;
+  publishedAt: string;
 }
 
 export interface PriorCheck {
@@ -93,13 +115,35 @@ export interface World {
   quotes: Record<string, unknown>;
   stocks: { id: string; symbol: string; name: string }[];
   assets: Record<string, WorldAsset>;
+  /** Pyth's US equity feeds, by ticker. */
+  pyth: Record<string, WorldPyth>;
   /** Answers that replace the normal one, by API path (Jupiter or Coingecko). */
   fail: Record<string, { status: number; body?: unknown }>;
   /** Checks already in the journal before this one. */
   prior: PriorCheck[];
 }
 
-const pool = (label: string, createdAt: string | null) => ({ address: address(label), createdAt });
+const pool = (label: string, createdAt: string | null): WorldPool => ({ address: address(label), createdAt });
+
+/** A pool of the world as the onchain API sends it. */
+function poolItem(t: WorldToken, p: WorldPool): unknown {
+  const transactions =
+    p.trades === undefined
+      ? undefined
+      : Object.fromEntries(Object.entries(p.trades).map(([k, n]) => [k, { buys: n, sells: 0 }]));
+  return {
+    id: `solana_${p.address}`,
+    type: 'pool',
+    attributes: {
+      address: p.address,
+      name: `${t.symbol} / USDC`,
+      pool_created_at: p.createdAt,
+      reserve_in_usd: t.reserveUsd,
+      transactions,
+    },
+    relationships: { dex: { data: { id: 'test-dex', type: 'dex' } } },
+  };
+}
 
 export function baseWorld(): World {
   return {
@@ -159,9 +203,20 @@ export function baseWorld(): World {
       'at-t': { symbol: 'T', name: 'AT&T', price: 25, tokens: [{ id: 'at-t-xstock', symbol: 'tx' }] },
       apple: { symbol: 'AAPL', name: 'Apple', price: 230, tokens: [{ id: 'apple-xstock', symbol: 'aaplx' }] },
     },
+    pyth: {
+      // the base clock is a Sunday: the last price is Friday's close
+      TSLA: { id: 'a'.repeat(64), open: false, price: '412', publishedAt: '2026-12-04T21:00:00Z' },
+    },
     fail: {},
     prior: [],
   };
+}
+
+/** The Pyth feed of a world, which the test knows to be there. */
+export function pyth(w: World, ticker: string): WorldPyth {
+  const p = w.pyth[ticker];
+  if (p === undefined) throw new Error(`no Pyth feed ${ticker} in this world`);
+  return p;
 }
 
 /** The token of a world, which the test knows to be there. */
@@ -215,19 +270,7 @@ function tokensBody(w: World, addresses: readonly string[]): unknown {
       },
       relationships: { top_pools: { data: t.pools.map((p) => ({ id: `solana_${p.address}`, type: 'pool' })) } },
     })),
-    included: known.flatMap(([, t]) =>
-      t.pools.map((p) => ({
-        id: `solana_${p.address}`,
-        type: 'pool',
-        attributes: {
-          address: p.address,
-          name: `${t.symbol} / USDC`,
-          pool_created_at: p.createdAt,
-          reserve_in_usd: t.reserveUsd,
-        },
-        relationships: { dex: { data: { id: 'test-dex', type: 'dex' } } },
-      })),
-    ),
+    included: known.flatMap(([, t]) => t.pools.map((p) => poolItem(t, p))),
   };
 }
 
@@ -267,7 +310,9 @@ function assetBody(w: World, id: string, a: WorldAsset): unknown {
   };
 }
 
-const COINGECKO_ROOT = coingeckoConfig({}).root;
+/** The world's Coingecko plan: demo with the stub key, so onchain requests go to the Coingecko root. */
+const COINGECKO = coingeckoConfig({ COINGECKO_API_KEY: STUB_KEYS.COINGECKO_API_KEY });
+const COINGECKO_ROOT = COINGECKO.root;
 
 /** The answer of the fake Coingecko API to a path. */
 function coingecko(w: World, path: string): Response {
@@ -276,6 +321,11 @@ function coingecko(w: World, path: string): Response {
   const info = /^\/onchain\/networks\/solana\/tokens\/([^/?]+)\/info$/.exec(path);
   const infoToken = info?.[1] === undefined ? undefined : w.tokens[info[1]];
   if (info?.[1] !== undefined && infoToken !== undefined) return json(200, infoBody(w, info[1], infoToken));
+  const pools = /^\/onchain\/networks\/solana\/tokens\/([^/?]+)\/pools$/.exec(path);
+  const poolsToken = pools?.[1] === undefined ? undefined : w.tokens[pools[1]];
+  if (poolsToken !== undefined) {
+    return json(200, { data: (poolsToken.poolList ?? poolsToken.pools).map((p) => poolItem(poolsToken, p)) });
+  }
   if (path === '/rwas/list?asset_type=stock') return json(200, w.stocks.map((s) => ({ ...s, asset_type: 'stock' })));
   const rwa = /^\/rwas\/([a-z0-9-]+)\?tokens=true&tokenized_market_data=true$/.exec(path);
   const rwaAsset = rwa?.[1] === undefined ? undefined : w.assets[rwa[1]];
@@ -283,17 +333,48 @@ function coingecko(w: World, path: string): Response {
   return json(404, { status: { error_code: 404, error_message: 'not found' } });
 }
 
-/** A fetch that answers as Jupiter and Coingecko would in this world, and notes each call. */
+/** A price in USD as a Pyth mantissa with exponent -5. */
+const mantissa = (price: string): string => {
+  const [whole = '0', frac = ''] = price.split('.');
+  return `${whole}${frac.padEnd(5, '0')}`.replace(/^0+(?=\d)/, '');
+};
+
+/** The answer of the fake Hermes to a path. */
+function hermes(w: World, path: string): Response {
+  const feeds = /^\/v2\/price_feeds\?query=([A-Z0-9.]+)&asset_type=equity$/.exec(path);
+  if (feeds?.[1] !== undefined) {
+    const p = w.pyth[feeds[1]];
+    if (p === undefined) return json(200, []);
+    const hours = p.open === null ? undefined : { is_open: p.open, next_open: 1797258600, next_close: 1797282000 };
+    return json(200, [
+      { id: p.id, market_hours: hours, attributes: { asset_type: 'Equity', symbol: `Equity.US.${feeds[1]}/USD` } },
+      { id: 'b'.repeat(64), attributes: { asset_type: 'Equity', symbol: `Equity.Index.${feeds[1]}/USD` } },
+    ]);
+  }
+  const latest = /^\/v2\/updates\/price\/latest\?ids\[\]=([0-9a-f]{64})&parsed=true$/.exec(path);
+  const p = Object.values(w.pyth).find((x) => x.id === latest?.[1]);
+  if (p === undefined) return json(404, { error: 'not found' });
+  const price =
+    p.price === null
+      ? undefined
+      : { price: mantissa(p.price), conf: '1000', expo: -5, publish_time: Date.parse(p.publishedAt) / 1000 };
+  return json(200, { parsed: [{ id: p.id, price }] });
+}
+
+/** A fetch that answers as Jupiter, Coingecko and Pyth would in this world, and notes each call. */
 export function worldFetch(w: World, calls: string[]): (url: string) => Promise<Response> {
   return (url) => {
     const [api, root] = url.startsWith(JUPITER_ROOT)
       ? (['jupiter', JUPITER_ROOT] as const)
-      : (['coingecko', COINGECKO_ROOT] as const);
+      : url.startsWith(HERMES_ROOT)
+        ? (['pyth', HERMES_ROOT] as const)
+        : (['coingecko', COINGECKO_ROOT] as const);
     const path = url.slice(root.length);
     calls.push(`${api} GET ${path}`);
     const failed = w.fail[path];
     if (failed !== undefined) return Promise.resolve(json(failed.status, failed.body ?? { error: 'failed' }));
     if (api === 'coingecko') return Promise.resolve(coingecko(w, path));
+    if (api === 'pyth') return Promise.resolve(hermes(w, path));
     const quote = w.quotes[path];
     return Promise.resolve(quote === undefined ? json(404, { error: 'Not Found' }) : json(200, quote));
   };
@@ -304,6 +385,7 @@ export interface Session {
   readonly journal: Journal;
   readonly quotes: QuoteSource;
   readonly coingecko: CoingeckoSource;
+  readonly pyth: PythSource;
   /** One check in this world, with the world's policy and clock at the time of the call. */
   check(request?: CheckRequest): Promise<CheckResult>;
 }
@@ -324,17 +406,20 @@ export async function session(w: World): Promise<Session> {
   }
   journalClock = undefined;
   const quotes = jupiterQuoteSource({ fetchFn, now: nowMs });
-  const coingecko = coingeckoClient({ config: coingeckoConfig({}), fetchFn, now: nowMs });
+  const coingecko = coingeckoClient({ config: COINGECKO, fetchFn, now: nowMs });
+  const pyth = pythSource({ key: STUB_KEYS.PYTH_API_KEY, fetchFn, now: nowMs });
   return {
     calls,
     journal,
     quotes,
     coingecko,
+    pyth,
     check: (request = USDC_TSLAX) =>
       runCheck(request, {
         policy: parsePolicy(w.policy),
         quotes,
         coingecko,
+        pyth,
         journal,
         now: () => new Date(w.now),
       }),

@@ -1,0 +1,92 @@
+{
+  "_fixture": {
+    "provider": "coingecko",
+    "origin": "live-recording",
+    "source": "https://api.coingecko.com/api/v3",
+    "request": "GET /rwas/southern?tokens=true&tokenized_market_data=true",
+    "recordedAt": "2026-12-12T17:46:30.517Z",
+    "note": "The real-world asset southern with its tokens and their market price. Keyless."
+  },
+  "body": {
+    "id": "southern",
+    "symbol": "so",
+    "name": "Southern",
+    "asset_type": "stock",
+    "image": {
+      "thumb": "https://coin-images.coingecko.com/coins/images/71580/thumb/soon_160x160.webp?1768405347",
+      "small": "https://coin-images.coingecko.com/coins/images/71580/small/soon_160x160.webp?1768405347",
+      "large": "https://coin-images.coingecko.com/coins/images/71580/large/soon_160x160.webp?1768405347"
+    },
+    "web_slug": "southern",
+    "tokens": [
+      {
+        "id": "southern-ondo-tokenized-stock",
+        "symbol": "soon",
+        "name": "Southern (Ondo Tokenized Stock)",
+        "platforms": {
+          "ethereum": "0x99aa107e55250a9fe52bb4b5541a59239eb6d974",
+          "binance-smart-chain": "0xd7a6353a23ed2c4fcac29a63cbbe3f65ffef41f5",
+          "solana": "aKzjn2ZdWySSGPSSDTY2HUpcSCmemSahTXihrpyondo"
+        },
+        "issuer_details": {
+          "id": "ondo-tokenized-assets",
+          "name": "Ondo Finance"
+        }
+      },
+      {
+        "id": "southern-rstock",
+        "symbol": "rso",
+        "name": "Southern Tokenized Stock (Reality)",
+        "platforms": {
+          "arbitrum-one": "0x2a6137b0aef008c55b423a78609a7b2f310b1648",
+          "morph-l2": "0x94f7522bc021e54568c9a8a52f28de9a81f6676f"
+        },
+        "issuer_details": {
+          "id": "reality-ecosystem",
+          "name": "Reality"
+        }
+      },
+      {
+        "id": "southern-xstock",
+        "symbol": "sox",
+        "name": "Southern xStock",
+        "platforms": {
+          "arbitrum-one": "0x2e0fb57bf21cc5e32d3c72f7fdd4d0d23ca0f5f3",
+          "binance-smart-chain": "0x2e0fb57bf21cc5e32d3c72f7fdd4d0d23ca0f5f3",
+          "ethereum": "0x2e0fb57bf21cc5e32d3c72f7fdd4d0d23ca0f5f3",
+          "hyperevm": "0x2e0fb57bf21cc5e32d3c72f7fdd4d0d23ca0f5f3",
+          "ink": "0x2e0fb57bf21cc5e32d3c72f7fdd4d0d23ca0f5f3",
+          "optimistic-ethereum": "0x2e0fb57bf21cc5e32d3c72f7fdd4d0d23ca0f5f3",
+          "solana": "Xs5nNLYnMuwBTMQ7KnfCgfsDBa9WehDa1EZqzicarZm",
+          "the-open-network": "EQArQkIeJ0j3K9l055lGxDTecZEejQNnQM2bjh0rq8gK2qiO",
+          "x-layer": "0x2e0fb57bf21cc5e32d3c72f7fdd4d0d23ca0f5f3",
+          "mantle": "0x2e0fb57bf21cc5e32d3c72f7fdd4d0d23ca0f5f3"
+        },
+        "issuer_details": {
+          "id": "xstocks-ecosystem",
+          "name": "xStocks"
+        }
+      }
+    ],
+    "tokenized_market_data": {
+      "current_price": 93.66538936486401,
+      "market_cap": 953.7753304296248,
+      "total_volume": 9.84356116767518,
+      "high_24h": null,
+      "low_24h": null,
+      "price_change_24h": null,
+      "price_change_percentage_24h": null,
+      "market_cap_change_24h": null,
+      "market_cap_change_percentage_24h": null,
+      "last_updated": "2026-12-11T15:32:20Z",
+      "price_change_percentage_1h_in_currency": null,
+      "price_change_percentage_24h_in_currency": null,
+      "price_change_percentage_7d_in_currency": -2.37683,
+      "price_change_percentage_14d_in_currency": -1.30296,
+      "price_change_percentage_30d_in_currency": 1.64796,
+      "price_change_percentage_200d_in_currency": -1.16902,
+      "price_change_percentage_1y_in_currency": null
+    },
+    "last_updated": "2026-12-11T15:32:20Z"
+  }
+}

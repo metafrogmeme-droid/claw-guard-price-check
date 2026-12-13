@@ -1,0 +1,69 @@
+{
+  "_fixture": {
+    "provider": "geckoterminal",
+    "origin": "live-recording",
+    "source": "https://api.geckoterminal.com/api/v2",
+    "request": "GET /networks/solana/tokens/5MeWu6iK8F4TkL6gV6CDzKngEzncSLNsBSfJM2GJpump/info",
+    "recordedAt": "2026-12-12T17:25:01.421Z",
+    "note": "Holders and security flags of the token bought (scenario thin-new-token). Keyless."
+  },
+  "body": {
+    "data": {
+      "id": "solana_5MeWu6iK8F4TkL6gV6CDzKngEzncSLNsBSfJM2GJpump",
+      "type": "token",
+      "attributes": {
+        "address": "5MeWu6iK8F4TkL6gV6CDzKngEzncSLNsBSfJM2GJpump",
+        "name": "Snowball The Squirrel",
+        "symbol": "Snowball",
+        "decimals": 6,
+        "image_url": "https://assets.geckoterminal.com/st3mya04a7m0ue5vid0ofclhs5qc",
+        "image": {
+          "thumb": "https://assets.geckoterminal.com/6jk9tzwhqfxgs9ymat2d80lcoqph",
+          "small": "https://assets.geckoterminal.com/glmx384kc2r6wv8zgckctvj5f5p6",
+          "large": "https://assets.geckoterminal.com/st3mya04a7m0ue5vid0ofclhs5qc"
+        },
+        "banner_image_url": null,
+        "coingecko_coin_id": null,
+        "websites": [],
+        "discord_url": null,
+        "farcaster_url": null,
+        "zora_url": null,
+        "telegram_handle": null,
+        "twitter_handle": "Reportadooo/status/2131800453767664117",
+        "description": null,
+        "gt_score": 20.77922077922078,
+        "gt_score_details": {
+          "pool": 28.571,
+          "transaction": 0,
+          "creation": 0,
+          "info": 40,
+          "holders": 31.25
+        },
+        "gt_verified": false,
+        "categories": [
+          "Pump Fun"
+        ],
+        "gt_category_ids": [
+          "pump-fun"
+        ],
+        "holders": {
+          "count": null,
+          "distribution_percentage": null,
+          "last_updated": "2026-12-12T17:20:14Z"
+        },
+        "mint_authority": "no",
+        "freeze_authority": "no",
+        "is_honeypot": "unknown",
+        "is_nsfw": false,
+        "developer_address": "8U3E54LqY68hCm5m4hvW1JqWSttZPmWLww5CRcqvR1pQ",
+        "developer_holding_percentage": "0.0",
+        "launchpad_details": {
+          "graduation_percentage": 0,
+          "completed": false,
+          "completed_at": null,
+          "migrated_destination_pool_address": null
+        }
+      }
+    }
+  }
+}

@@ -15,6 +15,7 @@ import { fixtureQuoteSource } from '../src/quote/fixture-source.js';
 import { orderPath } from '../src/quote/jupiter.js';
 import { readJournal } from '../src/receipts/journal.js';
 import { verifyChain, ZERO_HASH } from '../src/receipts/receipt.js';
+import { PYTH_CREDIT } from '../src/reference/pyth.js';
 import { COINGECKO_CREDIT } from '../src/sourced.js';
 import {
   address,
@@ -24,6 +25,7 @@ import {
   LOOKALIKE,
   NOW,
   omit,
+  pyth,
   RECORDED,
   session,
   SOL_USDC,
@@ -82,12 +84,14 @@ describe('a check within every limit', () => {
       findings: [],
       sizeUsd: '50',
     });
+    // a live check's receipt carries no data label; a fixture check's says "fixture data" (runtime.test.ts)
+    expect(r.receipt.data).not.toHaveProperty('data');
     expect(await readJournal(s.journal.path)).toEqual([r.receipt]);
   });
 
-  it('shows each figure with its source; Coingecko figures carry the credit, the quote does not', async () => {
+  it('shows each figure with its source; Coingecko and Pyth figures carry their credit, the quote none', async () => {
     const r = await check(world());
-    expect(r.credit).toEqual(COINGECKO_CREDIT);
+    expect(r.credits).toEqual([COINGECKO_CREDIT, PYTH_CREDIT]);
     const quote = figure(r, 'quote');
     expect(quote.value).toBe('50000000 in, 12190413 out, at least 12129460 out (raw units), slippage 50 bps');
     expect(quote.source).toBe(`jupiter GET ${orderPath(USDC_TSLAX)} at ${NOW} (live)`);
@@ -112,14 +116,23 @@ describe('a check within every limit', () => {
       `"TSLAx" is a token of "Tesla" (tesla), listed on Solana at ${TSLAX}`,
     );
     expect(figure(r, 'stock token market price').value).toBe('412 USD');
+    expect(figure(r, 'stock price feed').value).toBe('Equity.US.TSLA/USD, market closed');
+    expect(figure(r, 'stock price').value).toBe('412 USD published 2026-12-04T21:00:00.000Z');
+    expect(figure(r, 'stock price').credit).toEqual(PYTH_CREDIT);
+    expect(figure(r, 'stock token market price vs stock price').value).toBe('0 %');
     expect(figure(r, 'paid per stock token, worst case').value).toBe('412.219505 USD');
     expect(figure(r, 'stock price gap').value).toBe('0.0533 %');
+    expect(figure(r, 'stock price gap').source).toBe(
+      "computed: paid per stock token / Pyth's stock price - 1",
+    );
     expect(figure(r, 'trade size').value).toBe('50 USD');
     expect(figure(r, 'allowed today before this check').value).toBe('0 USD');
     for (const f of r.figures) {
       expect(f.source, f.name).toMatch(/\S/);
-      if (f.source.startsWith('coingecko') || f.source.startsWith('computed'))
-        expect(f.credit, f.name).toEqual(COINGECKO_CREDIT);
+      if (f.source.startsWith('coingecko')) expect(f.credit, f.name).toEqual(COINGECKO_CREDIT);
+      else if (f.source.startsWith('pyth')) expect(f.credit, f.name).toEqual(PYTH_CREDIT);
+      else if (f.source.startsWith('computed'))
+        expect([COINGECKO_CREDIT, PYTH_CREDIT], f.name).toContainEqual(f.credit);
       else expect(f.credit, f.name).toBeUndefined();
     }
     expect(r.receipt.data['figures']).toEqual(JSON.parse(JSON.stringify(r.figures)));
@@ -260,7 +273,7 @@ describe('checks that stop early', () => {
       const r = await check(c.w, c.request);
       expect(r.codes, c.code).toEqual([c.code]);
       expect(r.calls, c.code).toEqual([]);
-      expect(r.credit, c.code).toBeUndefined();
+      expect(r.credits, c.code).toEqual([]);
       expect(r.receipt.data['codes'], c.code).toEqual([c.code]);
     }
   });
@@ -288,7 +301,7 @@ describe('checks that stop early', () => {
       expect(r.codes.length).toBe(1);
       expect(['QUOTE_UNAVAILABLE', 'QUOTE_MISMATCH']).toContain(r.codes[0]);
       expect(coingeckoCalls(r.calls)).toEqual([]);
-      expect(r.credit).toBeUndefined();
+      expect(r.credits).toEqual([]);
     }
   });
 
@@ -309,6 +322,7 @@ describe('checks that stop early', () => {
           },
         },
         coingecko: s.coingecko,
+        pyth: s.pyth,
         journal: s.journal,
         now: () => new Date(NOW),
       });
@@ -327,6 +341,7 @@ describe('checks that stop early', () => {
         },
       },
       coingecko: s.coingecko,
+      pyth: s.pyth,
       journal: s.journal,
       now: () => new Date(NOW),
     });
@@ -353,7 +368,10 @@ describe("the caller's quote", () => {
   });
 
   it('may come from a clock up to 5 s ahead, but not from the future beyond that', async () => {
-    expect((await check(world(), quoted('2026-12-06T13:40:05.000Z'))).line).toBe(ALLOWED_LINE);
+    const drift = await check(world(), quoted('2026-12-06T13:40:05.000Z'));
+    expect(drift.line).toBe(ALLOWED_LINE);
+    // an age below zero is shown as what it is: a quote dated after the gate's clock
+    expect(figure(drift, 'quote age').value).toBe("0 s (dated 5 s after the gate's clock)");
     const ahead = await check(world(), quoted('2026-12-06T13:40:05.001Z'));
     expect(ahead.codes).toEqual(['REQUEST_MALFORMED']);
     expect(ahead.findings[0]?.reason).toMatch(/future/);
@@ -434,13 +452,28 @@ describe('data that is missing, stale or unreadable never gives Allowed', () => 
           }))),
       ],
       ['last trade', (w) => (token(w, USDC).lastTradeAt = null)],
-      ['market price', (w) => (asset(w, 'tesla').price = null)],
     ];
     for (const [what, edit] of cases) {
       const r = await check(world(edit));
       expect(r.codes, what).toEqual(['DATA_UNAVAILABLE']);
       expect(r.findings[0]?.reason, what).toMatch(new RegExp(what));
     }
+  });
+
+  it("a stock token without Coingecko's market price is measured against Pyth; without both, DATA_UNAVAILABLE", async () => {
+    const pythOnly = await check(world((w) => (asset(w, 'tesla').price = null)));
+    expect(pythOnly.codes).toEqual([]);
+    expect(figure(pythOnly, 'stock price gap').value).toBe('0.0533 %');
+    const neither = await check(
+      world((w) => {
+        asset(w, 'tesla').price = null;
+        pyth(w, 'TSLA').price = null;
+      }),
+    );
+    expect(neither.codes).toEqual(['DATA_UNAVAILABLE', 'STOCK_REFERENCE_UNAVAILABLE']);
+    expect(neither.findings[0]?.reason).toBe(
+      'neither Pyth nor Coingecko gives a price for the stock token "Tesla" (tesla)',
+    );
   });
 
   it('no top-10 holder share: Needs your OK, HOLDER_DATA_UNAVAILABLE, and no made-up share (Q15)', async () => {
@@ -494,6 +527,7 @@ describe('data that is missing, stale or unreadable never gives Allowed', () => 
         policy: DEFAULT_POLICY,
         quotes: s.quotes,
         coingecko: s.coingecko,
+        pyth: s.pyth,
         journal: { appendWith: () => Promise.reject(new Error('disk full')) },
         now: () => new Date(NOW),
       }),
@@ -535,6 +569,7 @@ describe('fixture sources', () => {
         policy: parsePolicy(w.policy),
         quotes: jupiter,
         coingecko: s.coingecko,
+        pyth: s.pyth,
         journal: s.journal,
         now: () => new Date(now),
       });
@@ -569,7 +604,14 @@ describe('fixture sources', () => {
           quotedAt: '2026-09-30T01:29:55.000Z',
         },
       },
-      { policy: DEFAULT_POLICY, quotes: s.quotes, coingecko, journal: s.journal, now: () => new Date(now) },
+      {
+        policy: DEFAULT_POLICY,
+        quotes: s.quotes,
+        coingecko,
+        pyth: s.pyth,
+        journal: s.journal,
+        now: () => new Date(now),
+      },
     );
     // the example's SORACAT last traded on 3 Oct 2025
     expect(r.line).toBe('Blocked by your rule: PRICE_STALE');
@@ -585,6 +627,6 @@ describe('fixture sources', () => {
     expect(figure(r, 'price of the token sold').value).toBe('0.000006746080385 USD');
     expect(figure(r, 'trade size').value).toBe('2.077793 USD');
     expect(r.receipt.data['sizeUsd']).toBe('2.07779275858');
-    expect(r.credit).toEqual(COINGECKO_CREDIT);
+    expect(r.credits).toEqual([COINGECKO_CREDIT]);
   });
 });

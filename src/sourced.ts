@@ -2,7 +2,7 @@
 // traced to the request behind it, and fixture data is never mistaken for live data.
 import type { FixtureOrigin } from './fixtures/envelope.js';
 
-export type Provider = 'coingecko' | 'jupiter';
+export type Provider = 'coingecko' | 'geckoterminal' | 'jupiter' | 'pyth';
 /** live: fetched for this check; cache: an earlier fetch; fixture: a recording; caller: passed in by the caller. */
 export type Mode = 'live' | 'cache' | 'fixture' | 'caller';
 
@@ -11,10 +11,19 @@ export interface Credit {
   readonly url: string;
 }
 
-/** The credit line for Coingecko data, as the Coingecko attribution guide words it. Coingecko data only. */
+/** The credit line for Coingecko API data, as the Coingecko attribution guide words it. Coingecko data only. */
 export const COINGECKO_CREDIT: Credit = {
   text: 'Powered by Coingecko API',
   url: 'https://www.coingecko.com/en/api',
+};
+
+/**
+ * The credit line for Coingecko's onchain data read from GeckoTerminal's public API (keyless live mode), in the
+ * words the Coingecko attribution guide gives for onchain data via GeckoTerminal.
+ */
+export const GECKOTERMINAL_CREDIT: Credit = {
+  text: 'On-chain data provided by GeckoTerminal',
+  url: 'https://www.geckoterminal.com',
 };
 
 export interface Provenance {
@@ -38,7 +47,7 @@ export interface Provenance {
 export interface Sourced<T> {
   readonly value: T;
   readonly provenance: Provenance;
-  /** Set for Coingecko data, and only for it. */
+  /** Set for Coingecko data (from its API or from GeckoTerminal) and Pyth data, each with its own credit. */
   readonly credit?: Credit;
 }
 

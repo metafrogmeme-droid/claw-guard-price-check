@@ -79,12 +79,13 @@ describe('JSON-RPC client', () => {
     );
   });
 
-  it('has the reads, the one send and the one simulation the anchor needs, and nothing else', () => {
+  it('has the reads, the one send and the one simulation the anchor and verify need, and nothing else', () => {
     expect(Object.keys(httpRpc('https://node.example')).sort()).toEqual([
       'getBalance',
       'getGenesisHash',
       'getLatestBlockhash',
       'getSignatureStatus',
+      'getTransaction',
       'sendTransaction',
       'simulateTransaction',
     ]);

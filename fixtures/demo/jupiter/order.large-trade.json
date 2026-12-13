@@ -1,0 +1,63 @@
+{
+  "_fixture": {
+    "provider": "jupiter",
+    "origin": "live-recording",
+    "source": "https://api.jup.ag/swap/v2/order",
+    "request": "GET /swap/v2/order?inputMint=EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v&outputMint=So11111111111111111111111111111111111111112&amount=500000000&slippageBps=50",
+    "recordedAt": "2026-12-12T17:46:33.390Z",
+    "note": "Swap 500 USDC for solana (scenario large-trade). Keyless. Quote only: no taker, so no transaction."
+  },
+  "body": {
+    "inputMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+    "outputMint": "So11111111111111111111111111111111111111112",
+    "inAmount": "500000000",
+    "outAmount": "8649263473",
+    "otherAmountThreshold": "8649263473",
+    "swapMode": "ExactIn",
+    "slippageBps": 0,
+    "priceImpactPct": "-0.0003084749974878817",
+    "routePlan": [
+      {
+        "percent": 100,
+        "bps": 10000,
+        "usdValue": 499.9459610082779,
+        "swapInfo": {
+          "ammKey": "5g1mPDQMYUc7ic4DwaSGHkvgdykbFZsjiswR8eKfdn8E",
+          "label": "JupiterZ",
+          "inputMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+          "outputMint": "So11111111111111111111111111111111111111112",
+          "inAmount": "500000000",
+          "outAmount": "8649263473"
+        }
+      }
+    ],
+    "feeMint": "So11111111111111111111111111111111111111112",
+    "feeBps": 2,
+    "transaction": null,
+    "gasless": true,
+    "jitOptimized": false,
+    "signatureFeeLamports": 0,
+    "signatureFeePayer": null,
+    "prioritizationFeeLamports": 0,
+    "prioritizationFeePayer": null,
+    "rentFeeLamports": 0,
+    "rentFeePayer": null,
+    "requestId": "01a26b5d-194a-73be-8ae4-b3c849b94cc8",
+    "swapType": "rfq",
+    "router": "jupiterz",
+    "guaranteedPrice": true,
+    "quoteId": "a324e816-9fc0-5af5-b068-f485f457ee9c",
+    "maker": "5g1mPDQMYUc7ic4DwaSGHkvgdykbFZsjiswR8eKfdn8E",
+    "taker": null,
+    "platformFee": {
+      "feeBps": 2,
+      "feeMint": "So11111111111111111111111111111111111111112"
+    },
+    "inUsdValue": 499.9459610082779,
+    "outUsdValue": 499.7917401792118,
+    "swapUsdValue": 499.9459610082779,
+    "priceImpact": -0.03084749974878817,
+    "mode": "manual",
+    "totalTime": 209
+  }
+}

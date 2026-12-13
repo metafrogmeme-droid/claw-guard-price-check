@@ -5,6 +5,7 @@ import { record, text } from '../http.js';
 import { ASSET_ID, MAX_ASSET_ID } from './requests.js';
 import {
   CoingeckoError,
+  type CoinEntry,
   type Flag,
   type Network,
   type RwaAsset,
@@ -13,6 +14,7 @@ import {
   type TokenInfo,
   type TokenMarket,
   type TopPool,
+  type TradeCount,
 } from './types.js';
 
 /** A non-negative decimal written out in full: no sign, no exponent. */
@@ -64,23 +66,73 @@ function placeToken(
   return { address, attributes };
 }
 
-/** The pools of an `included` list, by their id. */
-function poolsById(included: unknown): ReadonlyMap<string, TopPool> {
-  const pools = new Map<string, TopPool>();
-  for (const p of list(included)) {
-    const a = record(at(p, 'attributes')) ?? {};
-    const id = at(p, 'id');
-    const address = a['address'];
-    if (at(p, 'type') !== 'pool' || typeof id !== 'string' || !isKey(address)) continue;
-    pools.set(id, {
+/** The windows of a pool's `transactions`, by their key, in minutes. */
+const WINDOWS: readonly (readonly [string, number])[] = [
+  ['m5', 5],
+  ['m15', 15],
+  ['m30', 30],
+  ['h1', 60],
+  ['h6', 360],
+  ['h24', 1440],
+];
+
+/** Far more trades than any pool makes in a day, and well inside exact integer range. */
+const MAX_COUNT = 1_000_000_000_000;
+
+/** A whole count of zero or more, or undefined. */
+function count(v: unknown): number | undefined {
+  return typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= MAX_COUNT ? v : undefined;
+}
+
+/** Buys and sells per window; a window missing either, or with an odd count, is left out. */
+function tradeCounts(transactions: unknown): TradeCount[] {
+  return WINDOWS.flatMap(([keyName, minutes]) => {
+    const w = record(at(transactions, keyName));
+    const buys = count(w?.['buys'] ?? 0);
+    const sells = count(w?.['sells'] ?? 0);
+    return w === undefined || buys === undefined || sells === undefined
+      ? []
+      : [{ minutes, count: buys + sells }];
+  });
+}
+
+/** A pool item, or undefined when it is not a pool with a Solana address. */
+function poolItem(p: unknown): { id: string; pool: TopPool } | undefined {
+  const a = record(at(p, 'attributes')) ?? {};
+  const id = at(p, 'id');
+  const address = a['address'];
+  if (at(p, 'type') !== 'pool' || typeof id !== 'string' || !isKey(address)) return undefined;
+  return {
+    id,
+    pool: {
       address,
       name: text(a['name']) ?? '',
       dex: text(at(p, 'relationships', 'dex', 'data', 'id')),
       reserveUsd: decimal(a['reserve_in_usd']),
       createdAt: text(a['pool_created_at']),
-    });
+      trades: tradeCounts(a['transactions']),
+    },
+  };
+}
+
+/** The pools of an `included` list, by their id. */
+function poolsById(included: unknown): ReadonlyMap<string, TopPool> {
+  const pools = new Map<string, TopPool>();
+  for (const p of list(included)) {
+    const item = poolItem(p);
+    if (item !== undefined) pools.set(item.id, item.pool);
   }
   return pools;
+}
+
+/** A token's pools list. Items that are not pools are skipped. Throws CoingeckoError without a data list. */
+export function parsePools(body: unknown): TopPool[] {
+  const data = at(body, 'data');
+  if (!Array.isArray(data)) throw new CoingeckoError('the pools answer has no data list');
+  return (data as unknown[]).flatMap((p) => {
+    const item = poolItem(p);
+    return item === undefined ? [] : [item.pool];
+  });
 }
 
 /** Throws CoingeckoError when the answer is not a tokens/multi answer. */
@@ -197,4 +249,27 @@ export function parseStockList(body: unknown): RwaListItem[] {
     if (id.length > MAX_ASSET_ID || !ASSET_ID.test(id)) return [];
     return [{ id, symbol, name: text(at(item, 'name')) ?? '' }];
   });
+}
+
+/** Throws CoingeckoError when the answer is not a coin entry. */
+export function parseCoin(body: unknown): CoinEntry {
+  const id = text(at(body, 'id'));
+  if (id === undefined || id === '') throw new CoingeckoError('the coin answer has no coin id');
+  const mint = at(body, 'platforms', 'solana');
+  const detail = record(at(body, 'detail_platforms', 'solana'));
+  const places = detail?.['decimal_place'];
+  const decimals =
+    detail?.['contract_address'] === mint &&
+    typeof places === 'number' &&
+    Number.isInteger(places) &&
+    places >= 0 &&
+    places <= 255
+      ? places
+      : undefined;
+  return {
+    id,
+    symbol: text(at(body, 'symbol')) ?? '',
+    name: text(at(body, 'name')) ?? '',
+    solana: isKey(mint) ? { mint, decimals } : undefined,
+  };
 }

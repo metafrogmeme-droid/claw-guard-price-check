@@ -14,6 +14,7 @@ import {
   changeQuote,
   check,
   LOOKALIKE,
+  pyth,
   RECORDED,
   token,
   TSLAX,
@@ -42,6 +43,15 @@ function addLookalike(w: World): void {
     info: { top10: '40', mint: 'no', freeze: 'no', honeypot: 'no' },
   };
   w.quotes[orderPath(USDC_LOOKALIKE)] = { ...RECORDED.usdcTslax, outputMint: LOOKALIKE };
+}
+
+/** Pyth's TSLA price, published at `publishedAt`, with the market open or closed. */
+function pythPublished(open: boolean, publishedAt: string): (w: World) => void {
+  return (w) => {
+    const p = pyth(w, 'TSLA');
+    p.open = open;
+    p.publishedAt = publishedAt;
+  };
 }
 
 /** Moves the oldest top pool of TSLAx to `createdAt`. */
@@ -201,9 +211,20 @@ const CASES: Readonly<Record<RuleCode, { readonly raises: Case; readonly passes:
     passes: { edit: addLookalike },
   },
   STOCK_PRICE_GAP_TOO_WIDE: {
-    // 50 USDC buys at least 0.1212946 TSLAx: 412.2195 USD each, 2.0017 % above 404.13 and 1.9992 % above 404.14
-    raises: { edit: (w) => (asset(w, 'tesla').price = 404.13) },
-    passes: { edit: (w) => (asset(w, 'tesla').price = 404.14) },
+    // 50 USDC buys at least 0.1212946 TSLAx: 412.2195 USD each, 2.0017 % above Pyth's 404.13 and 1.9992 %
+    // above 404.14 (Coingecko's 412 stays within 2 % of both)
+    raises: { edit: (w) => (pyth(w, 'TSLA').price = '404.13') },
+    passes: { edit: (w) => (pyth(w, 'TSLA').price = '404.14') },
+  },
+  STOCK_REFERENCE_UNAVAILABLE: {
+    // the market open, and Pyth's price 301 s old against a 300 s limit
+    raises: { edit: pythPublished(true, '2026-12-06T13:34:59Z') },
+    passes: { edit: pythPublished(true, '2026-12-06T13:35:00Z') },
+  },
+  STOCK_REFERENCE_DISAGREES: {
+    // Coingecko's 420.25 is 2.0024 % above Pyth's 412, and 420.24 exactly 2 %
+    raises: { edit: (w) => (asset(w, 'tesla').price = 420.25) },
+    passes: { edit: (w) => (asset(w, 'tesla').price = 420.24) },
   },
   TRADE_SIZE_ABOVE_OK: {
     // the recorded trade is worth exactly 50 USD at Coingecko prices

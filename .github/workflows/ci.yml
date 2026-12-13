@@ -1,4 +1,4 @@
-# CI: format, lint, types, tests + coverage gate, copy-lint, licence check, dependency audit and gitleaks
+# CI: format, lint, types, tests + coverage gate, the web build, copy-lint, licence check, dependency audit and gitleaks
 # (self-test + full history). No secrets, no API key and no live network: tests run against recorded
 # fixtures behind a no-network guard. Third-party actions are pinned by full commit SHA.
 # Adapted from claw-guard-perps-public (MIT, Copyright (c) 2026 Patrick Baur (RUNECLAW)). See PROVENANCE.md.
@@ -22,7 +22,7 @@ env:
 
 jobs:
   node:
-    name: format, lint, types, tests, coverage, copy-lint, licences
+    name: format, lint, types, tests, coverage, web build, copy-lint, licences
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -39,6 +39,7 @@ jobs:
       - run: pnpm run lint
       - run: pnpm run typecheck
       - run: pnpm run coverage
+      - run: pnpm run web:build
       - run: pnpm run copy-lint
       - run: pnpm run license-check
 

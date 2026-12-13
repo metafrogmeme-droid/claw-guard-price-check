@@ -1,0 +1,61 @@
+{
+  "_fixture": {
+    "provider": "jupiter",
+    "origin": "live-recording",
+    "source": "https://api.jup.ag/swap/v2/order",
+    "request": "GET /swap/v2/order?inputMint=EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v&outputMint=3yEaiiDXzAsvSkEpoksMH6UPMhoMym1bwDTfqyd4pump&amount=20000000&slippageBps=50",
+    "recordedAt": "2026-12-12T17:25:25.473Z",
+    "note": "Swap 20 USDC for 3yEaiiDXzAsvSkEpoksMH6UPMhoMym1bwDTfqyd4pump (scenario young-token). Keyless. Quote only: no taker, so no transaction."
+  },
+  "body": {
+    "swapMode": "ExactIn",
+    "inputMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+    "outputMint": "3yEaiiDXzAsvSkEpoksMH6UPMhoMym1bwDTfqyd4pump",
+    "inAmount": "20000000",
+    "outAmount": "12296810649",
+    "priceImpactPct": "-0.02843927158836863",
+    "routePlan": [
+      {
+        "percent": 100,
+        "bps": 10000,
+        "usdValue": 19.99772774209276,
+        "swapInfo": {
+          "ammKey": "6c6CrcKQhk3bnm3Te62ohqMPfay2CtESefrwva2kYyiY",
+          "label": "Raydium CLMM",
+          "inputMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+          "outputMint": "3yEaiiDXzAsvSkEpoksMH6UPMhoMym1bwDTfqyd4pump",
+          "inAmount": "19980000",
+          "outAmount": "12296810649"
+        }
+      }
+    ],
+    "feeMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+    "feeBps": 10,
+    "platformFee": {
+      "feeBps": 10,
+      "feeMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+    },
+    "swapType": "aggregator",
+    "router": "dflow",
+    "guaranteedPrice": false,
+    "gasless": false,
+    "jitOptimized": false,
+    "signatureFeeLamports": 0,
+    "signatureFeePayer": null,
+    "prioritizationFeeLamports": 0,
+    "prioritizationFeePayer": null,
+    "rentFeeLamports": 0,
+    "rentFeePayer": null,
+    "requestId": "01a26b49-c0ee-74c2-a0cc-ae6d65fbbd0f",
+    "taker": null,
+    "transaction": null,
+    "slippageBps": 50,
+    "otherAmountThreshold": "12235326595",
+    "inUsdValue": 19.99772774209276,
+    "outUsdValue": 19.42900693168513,
+    "swapUsdValue": 19.99772774209276,
+    "priceImpact": -2.843927158836863,
+    "mode": "manual",
+    "totalTime": 96
+  }
+}

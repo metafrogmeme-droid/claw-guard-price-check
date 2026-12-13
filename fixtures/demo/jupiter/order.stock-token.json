@@ -1,0 +1,61 @@
+{
+  "_fixture": {
+    "provider": "jupiter",
+    "origin": "live-recording",
+    "source": "https://api.jup.ag/swap/v2/order",
+    "request": "GET /swap/v2/order?inputMint=EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v&outputMint=XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB&amount=50000000&slippageBps=50",
+    "recordedAt": "2026-12-12T17:24:22.784Z",
+    "note": "Swap 50 USDC for tesla-xstock (scenario stock-token). Keyless. Quote only: no taker, so no transaction."
+  },
+  "body": {
+    "swapType": "aggregator",
+    "inAmount": "50000000",
+    "outAmount": "14201411",
+    "otherAmountThreshold": "14130403",
+    "swapMode": "ExactIn",
+    "slippageBps": 50,
+    "priceImpactPct": "-0.001677919394518511",
+    "routePlan": [
+      {
+        "percent": 100,
+        "bps": 10000,
+        "usdValue": 49.994319355231895,
+        "swapInfo": {
+          "ammKey": "8FL4Y9b9iDbpXHpdpgBtqrPTTx9RtFVU99uMARr6am17",
+          "label": "GoonFi V2",
+          "inputMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+          "outputMint": "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB",
+          "inAmount": "50000000",
+          "outAmount": "14215626"
+        }
+      }
+    ],
+    "feeMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+    "feeBps": 10,
+    "platformFee": {
+      "feeBps": 10,
+      "feeMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+    },
+    "signatureFeeLamports": 0,
+    "signatureFeePayer": null,
+    "prioritizationFeeLamports": 0,
+    "prioritizationFeePayer": null,
+    "rentFeeLamports": 0,
+    "rentFeePayer": null,
+    "transaction": null,
+    "gasless": false,
+    "jitOptimized": false,
+    "taker": null,
+    "inputMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+    "outputMint": "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB",
+    "router": "metis",
+    "guaranteedPrice": false,
+    "requestId": "01a26b48-cbb6-713e-8ba8-b21f791c5619",
+    "inUsdValue": 49.994319355231895,
+    "outUsdValue": 49.91043291717,
+    "swapUsdValue": 49.994319355231895,
+    "priceImpact": -0.16779193945185109,
+    "mode": "manual",
+    "totalTime": 183
+  }
+}
