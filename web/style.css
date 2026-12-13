@@ -1,141 +1,512 @@
+/*
+ * The demo page in the RUNECLAW house look: Theme A "Void" from the RUNECLAW design system (KeyLease
+ * rc-theme.css and rc-tokens.css). System fonts only: the page policy allows no font download. Spacing is on
+ * a 4 px grid (0.25rem steps).
+ */
 :root {
-  color-scheme: light dark;
-  --ink: #1b1d21;
-  --muted: #5b6270;
-  --line: #d9dce2;
-  --paper: #ffffff;
-  --allowed: #17663a;
-  --ok: #8a5a00;
-  --blocked: #a1261c;
+  color-scheme: dark;
+  --bg: #030409;
+  --raised: #0a0e18;
+  --surface: #0d1320;
+  --surface-2: #151d30;
+  --line: #1f2b45;
+  --line-strong: #34476e;
+  --control: #5a74aa; /* border of inputs, 3:1 against every surface */
+  --text: #eaf2ff;
+  --muted: #a9b8d0;
+  --accent: #3fb6ff;
+  --accent-hi: #8fd9ff;
+  --link: #8fd9ff;
+  --accent-deep: #1b6aa8;
+  --on-accent: #031018;
+  --allowed: #52e0a0;
+  --needs-ok: #ffd166;
+  --needs-ok-bg: #2b1e04;
+  --blocked: #ff8f85;
+  --radius: 0.75rem;
+  --radius-pill: 999px;
+  --tap: 2.75rem; /* 44 px */
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'Cascadia Code', Menlo, Consolas, 'Liberation Mono', monospace;
+  --card-bg: linear-gradient(180deg, rgba(21, 29, 48, 0.92), rgba(13, 19, 32, 0.92));
+  --card-shadow: 0 1px 0 rgba(143, 217, 255, 0.06) inset, 0 12px 32px -16px rgba(0, 0, 0, 0.8);
+  --button-bg: linear-gradient(135deg, #8fd9ff 0%, #3fb6ff 55%, #2a8fe0 100%);
+  --glow: rgba(63, 182, 255, 0.55);
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --ink: #e8eaee;
-    --muted: #a3a9b5;
-    --line: #3a3f48;
-    --paper: #15171b;
-    --allowed: #5fd08f;
-    --ok: #f0b64a;
-    --blocked: #ff7b6e;
-  }
-}
+
 /* An author rule such as label { display: block } beats the browser's own [hidden] { display: none }. */
 [hidden] {
   display: none !important;
 }
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(52rem 26rem at 50% -9rem, rgba(63, 182, 255, 0.28), transparent 70%),
+    radial-gradient(28rem 20rem at 105% 18%, rgba(27, 106, 168, 0.32), transparent 70%),
+    linear-gradient(rgba(143, 217, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(143, 217, 255, 0.05) 1px, transparent 1px);
+  background-size:
+    auto,
+    auto,
+    44px 44px,
+    44px 44px;
+}
+
 body {
   margin: 0 auto;
-  max-width: 60rem;
+  max-width: 64rem;
   padding: 1.5rem 1rem 3rem;
-  font:
-    16px/1.5 system-ui,
-    sans-serif;
-  color: var(--ink);
-  background: var(--paper);
+  font: 1rem/1.5 var(--font-sans);
+  color: var(--text);
+  /* long mints and hashes break where they must, without squeezing words elsewhere */
+  overflow-wrap: break-word;
 }
-h1 {
-  margin: 0 0 0.25rem;
-  font-size: 1.6rem;
+
+/* The official rune mark as a quiet watermark: not recoloured or stretched; only its opacity is set. */
+body::after {
+  content: '';
+  position: fixed;
+  z-index: -1;
+  right: 1rem;
+  bottom: 1rem;
+  width: 9.5rem;
+  height: 14.5rem;
+  background: url('assets/runeclaw-mark.png') center / contain no-repeat;
+  opacity: 0.08;
+  pointer-events: none;
 }
-h2 {
-  font-size: 1.05rem;
-  margin: 1.5rem 0 0.5rem;
+
+a {
+  color: var(--link);
+  text-underline-offset: 0.2em;
 }
-header p,
-footer p {
+
+a:hover {
+  color: var(--text);
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 0.25rem;
+}
+
+/* --- App bar: the wordmark and the product pill --- */
+.appbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0 0 2rem;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  transition: filter 160ms ease;
+}
+
+.brand:hover {
+  filter: drop-shadow(0 0 10px var(--glow));
+}
+
+.brand img {
+  display: block;
+  height: 1.75rem;
+  width: auto;
+}
+
+.product {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.75rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
   color: var(--muted);
-  margin: 0.25rem 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
 }
-fieldset {
+
+/* --- Hero: the title and intro beside the owl --- */
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2rem;
+  margin: 0 0 2rem;
+}
+
+h1 {
+  margin: 0 0 0.75rem;
+  font-size: clamp(2rem, 4vw + 0.75rem, 3rem);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: var(--text);
+  background: linear-gradient(100deg, #eaf2ff 20%, #8fd9ff 70%, #3fb6ff 100%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.lead {
+  max-width: 40rem;
+  margin: 0;
+  color: var(--muted);
+  font-size: 1.125rem;
+}
+
+.mascot {
+  display: block;
+  width: clamp(10rem, 22vw, 15rem);
+  height: auto;
+  filter: drop-shadow(0 0 32px rgba(63, 182, 255, 0.35));
+}
+
+/* --- Cards: the form fieldsets and the answer --- */
+.card {
+  margin: 0 0 1rem;
+  padding: 1rem 1.25rem 1.25rem;
   border: 1px solid var(--line);
-  border-radius: 0.4rem;
-  margin: 1rem 0;
-  padding: 0.75rem 1rem;
+  border-radius: var(--radius);
+  background: var(--card-bg);
+  box-shadow: var(--card-shadow);
 }
+
+fieldset.card {
+  min-width: 0;
+}
+
+legend {
+  padding: 0 0.5rem;
+  margin-left: -0.5rem;
+  color: var(--accent-hi);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
 label {
   display: block;
-  margin-top: 0.6rem;
-  font-size: 0.9rem;
+  margin-top: 0.75rem;
+  font-size: 0.875rem;
   color: var(--muted);
 }
+
 label.choice {
-  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: var(--tap);
+  margin-top: 0.25rem;
+  color: var(--text);
+  font-size: 1rem;
+  cursor: pointer;
 }
+
+input[type='radio'] {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
 input:not([type]),
 select {
   display: block;
   width: 100%;
-  box-sizing: border-box;
+  max-width: 100%;
+  min-height: var(--tap);
+  margin-top: 0.25rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--control);
+  border-radius: var(--radius);
+  background: var(--raised);
+  color: var(--text);
   font: inherit;
-  padding: 0.35rem 0.5rem;
-  margin-top: 0.2rem;
+  text-overflow: ellipsis;
 }
+
+input:not([type]):hover,
+select:hover {
+  border-color: var(--accent);
+}
+
+input:not([type]):focus-visible,
+select:focus-visible {
+  border-color: var(--accent);
+  outline-offset: 1px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  margin: 0 0 1.5rem;
+}
+
 button {
+  min-height: var(--tap);
+  min-width: 8rem;
+  padding: 0 1.5rem;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--button-bg);
+  color: var(--on-accent);
+  box-shadow:
+    0 0 0 1px rgba(143, 217, 255, 0.5),
+    0 8px 28px -8px rgba(63, 182, 255, 0.65);
   font: inherit;
-  padding: 0.45rem 1.4rem;
+  font-weight: 700;
   cursor: pointer;
 }
-.line {
-  font-size: 1.6rem;
-  font-weight: 650;
-  margin: 1.5rem 0 0.25rem;
+
+button:hover {
+  filter: brightness(1.08);
 }
+
+button:active {
+  transform: translateY(1px);
+}
+
+#status {
+  margin: 0;
+  min-height: 1.5rem;
+  color: var(--muted);
+}
+
+/* --- The answer: the line large, the card's edge in the outcome's colour --- */
+.result {
+  border-left: 0.25rem solid var(--line-strong);
+}
+
+.result:has(.line.allowed) {
+  border-left-color: var(--allowed);
+}
+
+.result:has(.line.needs_ok) {
+  border-left-color: var(--needs-ok);
+}
+
+.result:has(.line.blocked) {
+  border-left-color: var(--blocked);
+}
+
+.line {
+  margin: 0.25rem 0 0.5rem;
+  font-size: clamp(1.25rem, 2vw + 0.75rem, 1.75rem);
+  font-weight: 700;
+  line-height: 1.25;
+}
+
 .line.allowed {
   color: var(--allowed);
 }
+
 .line.needs_ok {
-  color: var(--ok);
+  color: var(--needs-ok);
 }
+
 .line.blocked {
   color: var(--blocked);
 }
+
 .data {
   display: inline-block;
-  border: 1px solid var(--ok);
-  color: var(--ok);
-  border-radius: 1rem;
-  padding: 0 0.7rem;
-  margin: 0;
+  margin: 0 0 0.5rem;
+  padding: 0.125rem 0.75rem;
+  border: 1px solid var(--needs-ok);
+  border-radius: var(--radius-pill);
+  background: var(--needs-ok-bg);
+  color: var(--needs-ok);
+  font-size: 0.875rem;
+  font-weight: 600;
 }
+
 .data:empty {
   display: none;
 }
+
+.swap {
+  margin: 0.25rem 0 0;
+  color: var(--text);
+}
+
+h2 {
+  margin: 1.5rem 0 0.5rem;
+  color: var(--accent-hi);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+#why {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+}
+
+#why li {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--raised);
+}
+
+#why strong {
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  color: var(--text);
+}
+
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--raised);
+}
+
 table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
 }
+
 th,
 td {
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--line);
   text-align: left;
   vertical-align: top;
-  padding: 0.35rem 0.5rem;
-  border-bottom: 1px solid var(--line);
 }
+
+tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+th {
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+td:first-child {
+  min-width: 7.5rem;
+  color: var(--text);
+}
+
+td:nth-child(2) {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
 td:last-child {
   color: var(--muted);
-  word-break: break-all;
-  font-size: 0.8rem;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
+
 .credits {
-  font-size: 0.95rem;
+  font-size: 0.875rem;
 }
+
 .credits a {
   margin-right: 0.75rem;
 }
+
 .receipt {
-  font-family: ui-monospace, monospace;
-  font-size: 0.8rem;
-  word-break: break-all;
+  margin: 1rem 0 0;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
   color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
 }
-#status {
-  color: var(--muted);
-  min-height: 1.5rem;
-}
+
+/* --- Footer: the data credits, the demo note, the team --- */
 footer {
   margin-top: 3rem;
+  padding-top: 1.5rem;
   border-top: 1px solid var(--line);
-  padding-top: 1rem;
-  font-size: 0.9rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+footer p {
+  margin: 0 0 0.75rem;
+}
+
+.built-by {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.built-by img {
+  display: block;
+  height: 1.25rem;
+  width: auto;
+  opacity: 0.85;
+}
+
+/* --- Phones: the owl above the text, the figures scroll inside their card --- */
+@media (max-width: 40rem) {
+  body {
+    padding: 1rem 0.75rem 2rem;
+  }
+
+  .appbar {
+    margin-bottom: 1.5rem;
+  }
+
+  .hero {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1rem;
+  }
+
+  .mascot {
+    order: -1;
+    width: 8.5rem;
+  }
+
+  .card {
+    padding: 0.75rem 1rem 1rem;
+  }
+
+  .table-wrap table {
+    min-width: 42rem;
+  }
+
+  body::after {
+    width: 6rem;
+    height: 9.25rem;
+  }
 }
