@@ -26,7 +26,8 @@ const ctx = {
   policy: options.policy === undefined ? DEFAULT_POLICY : await readPolicy(options.policy),
   journal: await Journal.open(options.journal),
   env: process.env,
-  file: (name: string) => readFile(join(WEB, name), 'utf8').catch(() => undefined),
+  // bytes, so an image is sent as it is on disk
+  file: (name: string) => readFile(join(WEB, name)).catch(() => undefined),
 };
 
 createServer((req, res) => {

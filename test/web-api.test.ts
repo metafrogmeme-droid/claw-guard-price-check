@@ -1,5 +1,6 @@
 // The web page's server: the static page and its files, and a tiny API (GET /api/info, POST /api/check) that
 // runs the same check as the CLI. Fixture mode on the demo set; no network, no socket.
+import { createHash } from 'node:crypto';
 import { mkdtemp, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -21,6 +22,7 @@ import {
   WEB_FIXTURE_JOURNAL,
   WEB_LIVE_JOURNAL,
   type WebContext,
+  type WebResponse,
 } from '../src/web/api.js';
 
 const STATIC: Readonly<Record<string, string>> = {
@@ -40,7 +42,35 @@ async function context(env = {}): Promise<WebContext> {
   };
 }
 
-const json = (body: string): Record<string, unknown> => JSON.parse(body) as Record<string, unknown>;
+const bodyText = (body: string | Uint8Array): string =>
+  typeof body === 'string' ? body : new TextDecoder().decode(body);
+
+const json = (body: string | Uint8Array): Record<string, unknown> =>
+  JSON.parse(bodyText(body)) as Record<string, unknown>;
+
+/** The brand files the page shows, with their types and the SHA-256 of the house originals. */
+const BRAND: readonly (readonly [string, string, string])[] = [
+  [
+    '/assets/runeclaw-wordmark.png',
+    'image/png',
+    '20d37add139ef19f7b7faaa9c97319385fc5c2208fedffeeb6dfc58ecdfc9630',
+  ],
+  [
+    '/assets/runeclaw-mark-64.png',
+    'image/png',
+    '3d451f2cf24e34c587f947b58c69f5ba0d31360e29f45bcbc3058369ca817d55',
+  ],
+  [
+    '/assets/runeclaw-mark.png',
+    'image/png',
+    '947e28e97f01cca7a6ee81fb324cd39677bf065abb4bc4118a819335c51c8ed4',
+  ],
+  [
+    '/assets/runeclaw_owl_round.webp',
+    'image/webp',
+    'a2547dc383bf308dc8250b07804581eace57b1c356a76c575b9fb6ffa8a0adc0',
+  ],
+];
 
 const checkLinesIn = (text: string): string[] =>
   text
@@ -78,6 +108,30 @@ describe('static files', () => {
     expect(PAGE_POLICY).toMatch(/frame-ancestors 'none'/);
     // no inline script or style, and no eval
     expect(PAGE_POLICY).not.toMatch(/inline|eval/);
+  });
+
+  it('serves the brand files of web/assets byte for byte, as images, under the same policy', async () => {
+    const ctx = await context();
+    const disk = { ...ctx, file: (name: string) => readFile(join('web', name)).catch(() => undefined) };
+    for (const [path, type, sha] of BRAND) {
+      const r = await handleRequest({ method: 'GET', path }, disk);
+      expect(r.status, path).toBe(200);
+      expect(r.headers['content-type'], path).toBe(type);
+      expect(r.headers['content-security-policy']).toBe(PAGE_POLICY);
+      expect(r.headers['x-content-type-options']).toBe('nosniff');
+      expect(r.body, path).toBeInstanceOf(Uint8Array);
+      expect(createHash('sha256').update(r.body).digest('hex'), path).toBe(sha);
+    }
+    for (const path of [
+      '/assets/',
+      '/assets',
+      '/assets/other.png',
+      '/assets/runeclaw-mark.svg',
+      '/assets/../package.json',
+      '/assets/%2e%2e/.env',
+    ]) {
+      expect((await handleRequest({ method: 'GET', path }, disk)).status, path).toBe(404);
+    }
   });
 
   it('answers 404 for anything else, a path that climbs out included, and when the script is not built', async () => {
@@ -144,7 +198,7 @@ describe('the API', () => {
 
   it('refuses a body that is not JSON, too large, or does not fit; a swap with no recording is 422', async () => {
     const ctx = await context();
-    const post = (body: string): Promise<{ status: number; body: string }> =>
+    const post = (body: string): Promise<WebResponse> =>
       handleRequest({ method: 'POST', path: '/api/check', body }, ctx);
     const notJson = await post('token=SOL');
     expect(notJson.status).toBe(400);
@@ -156,7 +210,7 @@ describe('the API', () => {
     const none = await post(JSON.stringify({ token: 'solana', size: '499' }));
     expect(none.status).toBe(422);
     expect(json(none.body)['error']).toMatch(/fixture data/);
-    for (const r of [notJson, bad, none]) expect(checkLinesIn(r.body)).toEqual([]);
+    for (const r of [notJson, bad, none]) expect(checkLinesIn(bodyText(r.body))).toEqual([]);
     expect(ctx.journal.receipts).toEqual([]);
   });
 
