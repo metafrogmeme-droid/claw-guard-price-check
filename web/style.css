@@ -466,6 +466,11 @@ footer p {
   margin: 0 0 0.75rem;
 }
 
+/* the footer credits are set apart by dots, so their links need no gap of their own */
+footer .credits a {
+  margin-right: 0;
+}
+
 .built-by {
   display: flex;
   flex-wrap: wrap;
