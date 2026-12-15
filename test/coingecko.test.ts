@@ -367,6 +367,7 @@ describe('Coingecko client', () => {
     expect(DEMO).toEqual({
       plan: 'demo',
       key: KEY,
+      keyEnv: 'COINGECKO_API_KEY',
       root: 'https://api.coingecko.com/api/v3',
       keyHeader: 'x-cg-demo-api-key',
       callsPerMinute: 90,
@@ -376,6 +377,7 @@ describe('Coingecko client', () => {
     expect(PRO).toEqual({
       plan: 'pro',
       key: KEY,
+      keyEnv: 'COINGECKO_API_KEY',
       root: 'https://pro-api.coingecko.com/api/v3',
       keyHeader: 'x-cg-pro-api-key',
       callsPerMinute: 450,

@@ -8,6 +8,8 @@
 const stub = (what: string): string => `stub-${what}-key-for-tests`;
 
 export const STUB_KEYS = {
+  COINGECKO_DEMO_API_KEY: stub('coingecko-demo'),
+  COINGECKO_PRO_API_KEY: stub('coingecko-pro'),
   COINGECKO_API_KEY: stub('coingecko'),
   JUPITER_API_KEY: stub('jupiter'),
   SOLANA_ANCHOR_SECRET_KEY: stub('anchor'),

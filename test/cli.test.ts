@@ -114,7 +114,11 @@ describe('CLI basics', () => {
       '--receipt',
       '--offline',
       '--rpc',
+      'COINGECKO_DEMO_API_KEY',
+      'COINGECKO_PRO_API_KEY',
       'COINGECKO_API_KEY',
+      'COINGECKO_API_PLAN',
+      'Demo API',
       'PYTH_API_KEY',
       'SOLANA_ANCHOR_SECRET_KEY',
       FIXTURE_DATA,
@@ -193,10 +197,13 @@ describe('check', () => {
       expect(r.out.split('\n')[0], s.name).toBe(line);
       expect(r.code, s.name).toBe(line.startsWith('Blocked') ? EXIT.blocked : EXIT.needsOk);
       expect(r.out.split('\n')[1]).toBe(`Data: ${FIXTURE_DATA}: recorded answers, not live prices`);
-      // Coingecko's data, from its own API or from GeckoTerminal (Coingecko's onchain service), with its credit
+      // Coingecko's data, from its own API or from GeckoTerminal (Coingecko's onchain service): every answer
+      // carries the Coingecko credit, first, and the GeckoTerminal credit where GeckoTerminal answered
+      const lines = r.out.split('\n');
+      expect(lines[lines.indexOf('Data from:') + 1], s.name).toBe(
+        '  Powered by Coingecko API: https://www.coingecko.com/en/api',
+      );
       expect(r.out).toContain(`${GECKOTERMINAL_CREDIT.text}: ${GECKOTERMINAL_CREDIT.url}`);
-      if (s.name === 'stock-token')
-        expect(r.out).toContain(`${COINGECKO_CREDIT.text}: ${COINGECKO_CREDIT.url}`);
       expect(r.out).toMatch(new RegExp(`Receipt \\d+: [0-9a-f]{64} in ${journal} \\(fixture data\\)$`));
       expect(checkLinesIn(r.out), s.name).toEqual([line]);
       expect(r.err).toBe('');
@@ -223,7 +230,20 @@ describe('check', () => {
       swap: `buy SOL (${WSOL_MINT}) with 500 USDC`,
       receipt: { seq: 1, journal },
     });
-    expect(json['credits']).toContainEqual(GECKOTERMINAL_CREDIT);
+    expect(json['credits']).toEqual([COINGECKO_CREDIT, GECKOTERMINAL_CREDIT]);
+  });
+
+  it('fixture mode, --json: every demo swap carries the Coingecko credit, first', async () => {
+    const journal = join(await tempDir(), 'receipts.jsonl');
+    for (const s of SCENARIOS) {
+      const j = await cli(['check', s.token, '--size', s.size, '--fixtures', '--json', '--journal', journal]);
+      const credits = (JSON.parse(j.out) as { credits: unknown[] }).credits;
+      expect(credits[0], s.name).toEqual({
+        text: 'Powered by Coingecko API',
+        url: 'https://www.coingecko.com/en/api',
+      });
+      expect(credits, s.name).toContainEqual(GECKOTERMINAL_CREDIT);
+    }
   });
 
   it('fixture mode: a swap with no recording is a usage error that lists the demo swaps', async () => {

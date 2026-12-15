@@ -37,6 +37,16 @@ describe('the browser bundle', () => {
       if (a.ok) {
         expect(a.answer['line'], s.name).toBe(LINES[s.name]);
         expect(a.answer['data']).toBe(FIXTURE_DATA);
+        // what the page puts in #credits under the answer: the Coingecko credit first, as a link
+        const links = m.creditLinks(a.answer);
+        expect(links[0], s.name).toEqual({
+          text: 'Powered by Coingecko API',
+          url: 'https://www.coingecko.com/en/api',
+        });
+        expect(links, s.name).toContainEqual({
+          text: 'On-chain data provided by GeckoTerminal',
+          url: 'https://www.geckoterminal.com',
+        });
       }
     }
     expect(d.receipts).toHaveLength(m.SCENARIOS.length);
@@ -61,5 +71,24 @@ describe('the browser bundle', () => {
     );
     const b = await broken.check({ token: 'solana', size: '500' });
     expect(b.ok).toBe(false);
+  });
+
+  it('links under an answer: each credit with its text and an https address, and nothing else', () => {
+    const coingecko = { text: 'Powered by Coingecko API', url: 'https://www.coingecko.com/en/api' };
+    expect(
+      source.creditLinks({
+        credits: [
+          coingecko,
+          { text: 'plain http', url: 'http://example.com' },
+          { text: 'a script', url: 'javascript:alert(1)' },
+          { text: 7, url: 'https://example.com' },
+          { url: 'https://example.com' },
+          'https://example.com',
+          null,
+        ],
+      }),
+    ).toEqual([coingecko]);
+    for (const answer of [{}, { credits: 'Powered by Coingecko API' }, { credits: null }])
+      expect(source.creditLinks(answer)).toEqual([]);
   });
 });

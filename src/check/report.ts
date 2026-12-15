@@ -1,7 +1,8 @@
 // What a check found and what it showed. Findings are kept by rule code, in catalogue order; figures keep the
 // source each value came from, and the credit of the data (Coingecko, GeckoTerminal, Pyth) wherever a value
-// shows or is computed from it.
-import { sourceLine, type Credit, type Sourced } from '../sourced.js';
+// shows or is computed from it. An answer that shows Coingecko data, from the Coingecko API or from
+// GeckoTerminal (Coingecko's onchain data), carries the Coingecko credit first.
+import { COINGECKO_CREDIT, GECKOTERMINAL_CREDIT, sourceLine, type Credit, type Sourced } from '../sourced.js';
 import { BLOCK_CODES, HOLD_CODES, type RuleCode } from './codes.js';
 
 export interface Finding {
@@ -46,12 +47,19 @@ export class Report {
     this.#figures.push(credit === undefined ? { name, value, source } : { name, value, source, credit });
   }
 
-  /** Each credit the figures carry, once, in order of first use. */
+  /**
+   * The credits of the answer. "Powered by Coingecko API" comes first whenever a figure shows Coingecko data,
+   * whether the Coingecko API or GeckoTerminal answered: GeckoTerminal serves Coingecko's onchain data. Then
+   * each credit the figures carry, once, in order of first use. Jupiter's quote, Pyth's price and the gate's
+   * own figures bring no Coingecko credit.
+   */
   get credits(): Credit[] {
     const seen = new Map<string, Credit>();
     for (const f of this.#figures)
       if (f.credit !== undefined && !seen.has(f.credit.url)) seen.set(f.credit.url, f.credit);
-    return [...seen.values()];
+    const coingeckoData = seen.has(COINGECKO_CREDIT.url) || seen.has(GECKOTERMINAL_CREDIT.url);
+    seen.delete(COINGECKO_CREDIT.url);
+    return coingeckoData ? [COINGECKO_CREDIT, ...seen.values()] : [...seen.values()];
   }
 
   /** A figure from the gate itself (its clock or its journal). */

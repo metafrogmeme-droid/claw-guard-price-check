@@ -77,11 +77,12 @@ describe('keyless config', () => {
       {},
       { COINGECKO_API_KEY: ' ' },
       { COINGECKO_API_PLAN: 'demo' },
-      { COINGECKO_API_PLAN: 'pro' },
+      { COINGECKO_DEMO_API_KEY: '', COINGECKO_API_KEY: '' },
     ]) {
       expect(coingeckoConfig(env), JSON.stringify(env)).toEqual({
         plan: 'public',
         key: undefined,
+        keyEnv: undefined,
         root: PUBLIC_ROOT,
         keyHeader: undefined,
         callsPerMinute: 5,

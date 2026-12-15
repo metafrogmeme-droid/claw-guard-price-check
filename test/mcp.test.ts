@@ -25,6 +25,7 @@ import {
 import { PRICE_CHECK_TOOL, priceCheckInput, VERIFY_RECEIPT_TOOL } from '../src/mcp/tool.js';
 import { Journal } from '../src/receipts/journal.js';
 import { DEMO_FIXTURES, FIXTURE_DATA, fixtureRuntime, loadDemoFixtures } from '../src/runtime.js';
+import { COINGECKO_CREDIT, GECKOTERMINAL_CREDIT } from '../src/sourced.js';
 import { WSOL_MINT } from '../src/tokens.js';
 import { INPUT_FIELDS } from '../src/app/input.js';
 import { fakeDevnet, throwawayKey, type FakeDevnet } from './fixtures/solana/devnet.js';
@@ -180,12 +181,20 @@ describe('the server', () => {
       expect(line).toMatch(LINE_PATTERN);
       expect(checkLinesIn(a.text)).toEqual([line]);
       expect(a.text).toContain(`Data: ${FIXTURE_DATA}`);
+      // the Coingecko credit in the text and in the structured content, first; GeckoTerminal's where it answered
+      const lines = a.text.split('\n');
+      expect(lines[lines.indexOf('Data from:') + 1], s.name).toBe(
+        '  Powered by Coingecko API: https://www.coingecko.com/en/api',
+      );
       expect(a.text).toMatch(/On-chain data provided by GeckoTerminal/);
       expect(a.structured).toMatchObject({
         line,
         data: FIXTURE_DATA,
         receipt: { journal: ctx.journal.path },
       });
+      const credits = a.structured?.['credits'] as unknown[];
+      expect(credits[0], s.name).toEqual(COINGECKO_CREDIT);
+      expect(credits, s.name).toContainEqual(GECKOTERMINAL_CREDIT);
     }
     expect(ctx.journal.receipts).toHaveLength(SCENARIOS.length);
     await client.close();

@@ -74,8 +74,8 @@ figure.
   throwaway key read from the `SOLANA_ANCHOR_SECRET_KEY` env var. Before signing, the RPC node's genesis hash
   must be devnet's. Anything else (mainnet-beta, testnet, a local validator, an unknown or silent node) is
   refused before signing, and nothing is sent.
-- **Keys from env vars only**, never committed: `COINGECKO_API_KEY`, `JUPITER_API_KEY`, `PYTH_API_KEY`,
-  `SOLANA_ANCHOR_SECRET_KEY` (and `SOLANA_RPC_URL`, which can carry a provider's key). `.env.example` lists
+- **Keys from env vars only**, never committed: `COINGECKO_DEMO_API_KEY`, `COINGECKO_PRO_API_KEY`,
+  `COINGECKO_API_KEY`, `JUPITER_API_KEY`, `PYTH_API_KEY`, `SOLANA_ANCHOR_SECRET_KEY` (and `SOLANA_RPC_URL`, which can carry a provider's key). `.env.example` lists
   names only, and every entry point scrubs these values from what it prints. gitleaks runs in the pre-commit hook and in CI
   (with a self-test that proves the project rules catch these keys).
 - **Fail closed.** Missing, stale or unreadable data never yields `Allowed: within your limits`.
@@ -227,7 +227,10 @@ prices stay decimal strings until they become bigint ratios, and nothing is roun
 | Demo (free) | `https://api.coingecko.com/api/v3` | `x-cg-demo-api-key` |
 | Paid, including the hackathon Analyst plan | `https://pro-api.coingecko.com/api/v3` | `x-cg-pro-api-key` |
 
-`COINGECKO_API_PLAN` (`demo` or `pro`, empty means `demo`) picks the root; `COINGECKO_API_KEY` holds the key.
+`COINGECKO_API_PLAN` (`demo` or `pro`, empty means `demo`) picks the root. Since 15 Dec each plan has its own
+key variable: `COINGECKO_DEMO_API_KEY` (the default plan) and `COINGECKO_PRO_API_KEY` (read only when the plan
+is `pro`); `COINGECKO_API_KEY`, the one name until then, is still read for either plan (DECISIONS D12). The
+hackathon Analyst key never arrived, so the entry runs on the Demo API by default.
 The key goes in the header only, never in a URL (the docs also allow a query string; it is not used, so keys
 cannot leak into logs), and it is never logged or written to a receipt or fixture. A key for the wrong root
 gives Coingecko errors 10010 or 10011, which the client reports in plain words.
@@ -269,7 +272,8 @@ the cache time.
 (that line is one of the texts the guide lists for both market and onchain data). CLI: a line under the
 figures. MCP: a `credit` field and the same line in the text. Web page: under the figures table. Receipts:
 each Coingecko figure keeps its credit. Jupiter and Solana data are never credited to Coingecko, and nothing
-suggests a partnership or an endorsement.
+suggests a partnership or an endorsement. Since 15 Dec the line also stands on answers whose onchain figures
+were read from GeckoTerminal, before the GeckoTerminal credit, and under the web page's intro (DECISIONS D12).
 
 ### 5.2 Swap quotes (Jupiter)
 
@@ -479,7 +483,8 @@ still open.
    `COINGECKO_API_KEY` env var only and never committed, and tests run with stubs: a test setup file puts a
    stub in place of any key the shell holds (`test-setup/stub-keys.ts`). The live Coingecko recordings and the
    MVP's live mode wait for the key; the access form closes on Sat 12 Dec, 23:59 UTC. It is a paid-plan key,
-   so `COINGECKO_API_PLAN` is set to `pro`.
+   so `COINGECKO_API_PLAN` is set to `pro`. **15 Dec:** that key never arrived. The entry runs on the free
+   Demo API by default (`COINGECKO_DEMO_API_KEY`), with a pro key optional (DECISIONS D12).
 3. **Policy defaults.** **Decided 7 Dec:** the conservative defaults proposed in section 6 are the defaults.
 4. **Expected live authorities.** Stablecoins and tokenized stocks keep a mint and freeze authority by design.
    **Decided 7 Dec:** a live authority passes only for USDC and USDT, by mint address

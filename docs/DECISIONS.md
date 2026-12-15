@@ -41,8 +41,8 @@ STOCK_REFERENCE_UNAVAILABLE`. The keyed path is tested on recorded Hermes answer
 
 ## D2. Keyless Coingecko: the public root, GeckoTerminal for onchain data, bounded backoff
 
-**Decision.** `COINGECKO_API_KEY` is optional. Without it, the stock list, the stocks and the coin entries come
-from Coingecko's public root (`api.coingecko.com/api/v3`, no key header), and the onchain calls go to
+**Decision.** A Coingecko key is optional (which names hold one: D12). Without one, the stock list, the stocks
+and the coin entries come from Coingecko's public root (`api.coingecko.com/api/v3`, no key header), and the onchain calls go to
 GeckoTerminal's public API (`api.geckoterminal.com/api/v2`), with the same paths and the same answer shape.
 
 **Why.** Coingecko's keyless root answers its `/onchain` endpoints with HTTP 401 (12 Dec 2026). GeckoTerminal
@@ -55,7 +55,8 @@ retry loop, as before. The CLI and the servers say on stderr which keyless path 
 
 **Credit.** Data read from GeckoTerminal is credited "On-chain data provided by GeckoTerminal", the words
 Coingecko's attribution guide gives for onchain data via GeckoTerminal; data from Coingecko's API keeps
-"Powered by Coingecko API". The web page shows both in its footer, whichever mode answered.
+"Powered by Coingecko API". The web page shows both in its footer, whichever mode answered. Since D12 an
+answer with GeckoTerminal figures carries the Coingecko credit too.
 
 ## D3. Freshness from trade counts
 
@@ -136,11 +137,60 @@ be read, a swap that cannot be checked, or a check that could not run is `isErro
 
 - Every option of the entry points that a deployment would set has an env var: `PRICE_CHECK_FIXTURES=1`,
   `PRICE_CHECK_JOURNAL` (CLI) and `SOLANA_RPC_URL`. A command-line option always wins.
-- One list of secret env vars (`src/secrets.ts`): the Coingecko, Jupiter and Pyth keys, the anchor key and
-  `SOLANA_RPC_URL`, since a provider's RPC URL can carry a key. The CLI, the MCP tools and the web API scrub
+- One list of secret env vars (`src/secrets.ts`): the three Coingecko key names (D12), the Jupiter and Pyth
+  keys, the anchor key and `SOLANA_RPC_URL`, since a provider's RPC URL can carry a key. The CLI, the MCP tools and the web API scrub
   every one of them from anything they print.
 
 ## D11. Exit codes
 
 The M0 placeholder exit code 69 ("not built yet") is gone. `check` exits 0 allowed, 10 needs your OK, 20
 blocked; `anchor` and `verify` 0 done, 1 not done; any command 2 on a usage error and 1 on any other error.
+
+## D12. Coingecko Demo API by default; the Coingecko credit on every answer (15 Dec 2026)
+
+**Facts.** The hackathon's Analyst (pro) key never arrived, so the entry has to run on what anyone can get:
+Coingecko's free Demo API. Every endpoint the gate calls is in the Demo API reference (checked 15 Dec 2026):
+`/rwas/list`, `/rwas/{id}`, `/coins/{id}`, and the onchain `tokens/multi` (at most 30 addresses), token `info`
+and token `pools` (first page). The paid-plan onchain endpoints (megafilter, token OHLCV, `top_holders`,
+`holders_chart`) are not used.
+
+**Decision: keys.** The Demo API is the default plan, and each plan has its own variable:
+
+- `COINGECKO_DEMO_API_KEY`: the Demo key, sent to `https://api.coingecko.com/api/v3` in `x-cg-demo-api-key`.
+- `COINGECKO_PRO_API_KEY`: read only when `COINGECKO_API_PLAN=pro`, sent to
+  `https://pro-api.coingecko.com/api/v3` in `x-cg-pro-api-key`.
+- `COINGECKO_API_KEY`, the one name used until now, is still read as the key of whichever plan
+  `COINGECKO_API_PLAN` names, after that plan's own variable. Nothing that is set today breaks.
+- `COINGECKO_API_PLAN=pro` without a pro key is an error that names the variables. Before, a pro plan without
+  a key ran keyless, with a note; a pro plan that is asked for and cannot be used should stop, not pass for
+  one that works.
+- No key at all: the keyless path of D2, unchanged.
+
+**Why two names.** With one name and a plan switch, a key could be sent to the other plan's root by setting
+one variable wrong. Coingecko answers that with error 10010 or 10011, but the key has left the machine by
+then. With a name for each plan, a Demo key is never read for the pro plan and a pro key never for the demo
+plan, so neither reaches the other's root. A pro key that is set while the plan is not `pro` is left unused,
+and the run says so by name.
+
+**What a run says.** A live run prints one note on stderr with the plan and the name of the variable that
+holds the key, such as `Coingecko: Demo API, with the key in COINGECKO_DEMO_API_KEY`. No output holds a key:
+all three names are in the secret list (D10), and error texts name variables only.
+
+**Decision: credit.** Every answer that shows Coingecko data carries "Powered by Coingecko API", linked to
+`https://www.coingecko.com/en/api`, first among its credits. That now includes answers whose figures were
+read from GeckoTerminal: GeckoTerminal serves Coingecko's onchain data, so the data is Coingecko's whichever
+door it came through. The GeckoTerminal credit stays, after it. Before, a keyless or fixture answer for a
+token that is not a stock showed the GeckoTerminal credit only.
+
+The rule sits in one place, the report's list of credits (`src/check/report.ts`), so the CLI text, `--json`,
+the MCP text and structured content, the web API and the page's line under each answer all follow. Each
+figure still keeps the credit of the service that answered it, in the receipt too. The page also shows the
+credit under its intro, before any check, because the intro names Coingecko data. Jupiter's quote, Pyth's
+price and the gate's own figures bring no Coingecko credit: a check that stops before any Coingecko call has
+none.
+
+**Not checked.** No real Demo or pro key was available while this was built, so the keyed paths are tested
+against a stand-in API (root, header, key routing, error texts). Against Coingecko itself the Demo path was
+run once with a made-up key (15 Dec 2026): Coingecko refused it with HTTP 401, and the check answered
+`Blocked by your rule: DATA_UNAVAILABLE`, naming `COINGECKO_DEMO_API_KEY`. A run with a real key is still to
+do.

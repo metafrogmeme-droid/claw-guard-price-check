@@ -61,6 +61,8 @@ describe('fixture mode', () => {
           continue;
         expect(f.source, `${s.name}: ${f.name}`).toMatch(/\(fixture: live (recording|excerpt) from /);
       }
+      // GeckoTerminal served the onchain data, which is Coingecko's: both credits, Coingecko's first
+      expect(r.credits[0], s.name).toEqual(COINGECKO_CREDIT);
       expect(r.credits, s.name).toContainEqual(GECKOTERMINAL_CREDIT);
     }
     expect(lines).toEqual(LINES);
@@ -76,7 +78,7 @@ describe('fixture mode', () => {
       journal: await tempJournal(),
       now: () => rt.clockFor(request) ?? new Date(),
     });
-    expect(r.credits).toEqual([GECKOTERMINAL_CREDIT, COINGECKO_CREDIT]);
+    expect(r.credits).toEqual([COINGECKO_CREDIT, GECKOTERMINAL_CREDIT]);
     expect(r.findings.find((f) => f.code === 'STOCK_REFERENCE_UNAVAILABLE')?.reason).toBe(
       'no Pyth price for "TSLA": no Pyth price was recorded for this feed: Hermes needs an API key (PYTH_API_KEY) for prices, and the demo set was recorded without one; the stock price gap is measured against Coingecko\'s market price instead',
     );
@@ -101,12 +103,14 @@ describe('live mode', () => {
     expect(rt.label).toBeUndefined();
     expect(rt.journalPath).toBe(join('runs', 'receipts.jsonl'));
     expect(rt.notes).toEqual([
-      'Coingecko: no COINGECKO_API_KEY, so the public API with backoff, and onchain data from GeckoTerminal',
+      'Coingecko: no key (COINGECKO_DEMO_API_KEY is empty), so the keyless public API with backoff, and onchain data from GeckoTerminal',
       'Pyth: no PYTH_API_KEY, so no stock price from Pyth: a stock token check needs your OK',
     ]);
     const before = Date.now();
     const at = rt.clockFor({ inputMint: 'a', outputMint: 'b', amount: 1n })?.getTime() ?? 0;
     expect(at).toBeGreaterThanOrEqual(before);
-    expect(liveRuntime({ COINGECKO_API_KEY: 'stub', PYTH_API_KEY: 'stub' }).notes).toEqual([]);
+    expect(liveRuntime({ COINGECKO_DEMO_API_KEY: 'stub', PYTH_API_KEY: 'stub' }).notes).toEqual([
+      'Coingecko: Demo API, with the key in COINGECKO_DEMO_API_KEY',
+    ]);
   });
 });

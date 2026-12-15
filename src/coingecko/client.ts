@@ -2,6 +2,11 @@
 // sliding one-minute window per service kept under its limit. Every answer carries its endpoint, fetch time,
 // mode and credit.
 //
+// The free Demo API is the default: a Demo key (COINGECKO_DEMO_API_KEY) goes to api.coingecko.com in the
+// x-cg-demo-api-key header. The Pro API is used only when COINGECKO_API_PLAN is pro, with the key of
+// COINGECKO_PRO_API_KEY, on pro-api.coingecko.com in the x-cg-pro-api-key header. A key of one plan is never
+// sent to the root of the other. COINGECKO_API_KEY, the one name of earlier versions, still works for either.
+//
 // With a key (demo or pro plan), every request goes to that plan's root, and a 429 or a full window fails at
 // once (no retry loop). Without a key (the public plan), Coingecko's keyless root answers the stock list, the
 // stocks and the coin entries, but refuses its /onchain endpoints (HTTP 401, checked 12 Dec 2026), so the
@@ -54,6 +59,8 @@ export interface CoingeckoConfig {
   readonly plan: CoingeckoPlan;
   /** The API key, or undefined when none is set. Never logged, never put in a URL. */
   readonly key: string | undefined;
+  /** The name of the variable the key was read from, for notes and error text; undefined without a key. */
+  readonly keyEnv: string | undefined;
   /** https://api.coingecko.com/api/v3 (demo, public) or https://pro-api.coingecko.com/api/v3 (pro). */
   readonly root: string;
   /** x-cg-demo-api-key or x-cg-pro-api-key; undefined without a key. */
@@ -75,21 +82,52 @@ const PLANS = {
 const PUBLIC_CALLS_PER_MINUTE = 5;
 const GECKOTERMINAL_CALLS_PER_MINUTE = 10;
 
+/** The plan a run uses: demo (the default) or pro. */
+export const PLAN_ENV = 'COINGECKO_API_PLAN';
+/** A free Demo API key: the default plan. */
+export const DEMO_KEY_ENV = 'COINGECKO_DEMO_API_KEY';
+/** A paid plan's key: read only when COINGECKO_API_PLAN is pro. */
+export const PRO_KEY_ENV = 'COINGECKO_PRO_API_KEY';
+/** The one name of earlier versions: a key for the plan COINGECKO_API_PLAN names, when that plan's own is empty. */
+export const SHARED_KEY_ENV = 'COINGECKO_API_KEY';
+
+/** The first of the named variables that holds a key, with its name. */
+function keyFrom(
+  env: Readonly<Record<string, string | undefined>>,
+  names: readonly string[],
+): { readonly key: string; readonly keyEnv: string } | undefined {
+  for (const keyEnv of names) {
+    const key = env[keyEnv]?.trim();
+    if (key !== undefined && key !== '') return { key, keyEnv };
+  }
+  return undefined;
+}
+
 /**
- * The config from COINGECKO_API_PLAN and COINGECKO_API_KEY. Without a key the plan is public, whatever
- * COINGECKO_API_PLAN says. Throws on a plan other than demo, pro or empty.
+ * The config from the environment. COINGECKO_API_PLAN names the plan: demo, pro or empty (empty means demo).
+ * Demo: the key of COINGECKO_DEMO_API_KEY, else of COINGECKO_API_KEY; with neither, the keyless public plan.
+ * Pro: the key of COINGECKO_PRO_API_KEY, else of COINGECKO_API_KEY; with neither, an error. A Demo key is
+ * never read for the pro plan and a pro key never for the demo plan, so neither reaches the other's root.
+ * Throws on a plan other than demo, pro or empty. No error text holds a value.
  */
 export function coingeckoConfig(env: Readonly<Record<string, string | undefined>>): CoingeckoConfig {
-  const named = (env['COINGECKO_API_PLAN'] ?? '').trim().toLowerCase();
+  const named = (env[PLAN_ENV] ?? '').trim().toLowerCase();
   // the value is not quoted: a key pasted into the wrong variable must not end up in a log
   if (named !== '' && named !== 'demo' && named !== 'pro') {
-    throw new Error('COINGECKO_API_PLAN must be demo, pro or empty (empty means demo).');
+    throw new Error(`${PLAN_ENV} must be demo, pro or empty (empty means demo).`);
   }
-  const key = env['COINGECKO_API_KEY']?.trim();
-  if (key === undefined || key === '') {
+  const name = named === 'pro' ? 'pro' : 'demo';
+  const found = keyFrom(env, [name === 'pro' ? PRO_KEY_ENV : DEMO_KEY_ENV, SHARED_KEY_ENV]);
+  if (found === undefined) {
+    if (name === 'pro') {
+      throw new Error(
+        `${PLAN_ENV} is pro, but no pro key is set: put the key in ${PRO_KEY_ENV}, or leave ${PLAN_ENV} empty to use the Demo API`,
+      );
+    }
     return {
       plan: 'public',
       key: undefined,
+      keyEnv: undefined,
       root: PLANS.demo.root,
       keyHeader: undefined,
       callsPerMinute: PUBLIC_CALLS_PER_MINUTE,
@@ -101,10 +139,10 @@ export function coingeckoConfig(env: Readonly<Record<string, string | undefined>
       backoff: true,
     };
   }
-  const plan = PLANS[named === 'pro' ? 'pro' : 'demo'];
+  const plan = PLANS[name];
   return {
-    plan: named === 'pro' ? 'pro' : 'demo',
-    key,
+    plan: name,
+    ...found,
     ...plan,
     onchain: { provider: 'coingecko', root: plan.root, callsPerMinute: plan.callsPerMinute },
     backoff: false,
@@ -116,13 +154,18 @@ export const MAX_BACKOFF_WAIT_MS = 30_000;
 /** Waits after a 429 without a usable Retry-After, in turn; then the call gives up. */
 const BACKOFF_MS = [2_000, 4_000, 8_000] as const;
 
-/** What the Coingecko error codes mean for the person running the tool. */
-const KEY_ERRORS: ReadonlyMap<unknown, string> = new Map([
-  [10002, 'the API key is missing or not accepted; check COINGECKO_API_KEY'],
-  [10005, 'this endpoint needs a paid plan'],
-  [10010, 'the key belongs to a paid plan; set COINGECKO_API_PLAN to pro'],
-  [10011, 'the key is a Demo key; set COINGECKO_API_PLAN to demo'],
-]);
+/** What the Coingecko error codes mean for the person running the tool. No text here holds a key. */
+function keyErrors(config: CoingeckoConfig): ReadonlyMap<unknown, string> {
+  return new Map([
+    [10002, `the API key is missing or not accepted; check ${config.keyEnv ?? DEMO_KEY_ENV}`],
+    [10005, 'this endpoint needs a paid plan'],
+    [10010, `the key belongs to a paid plan; put it in ${PRO_KEY_ENV} and set ${PLAN_ENV} to pro`],
+    [
+      10011,
+      `the key is a Demo key; put it in ${DEMO_KEY_ENV} and set ${PLAN_ENV} to demo, or leave it empty`,
+    ],
+  ]);
+}
 
 /** Cache lifetimes, ms. A coin's mint and decimals do not change. */
 export const DEFAULT_TTL_MS = {
@@ -260,9 +303,8 @@ export function coingeckoClient(o: CoingeckoClientOptions): CoingeckoSource {
     const { answer, at } = await send(service, path);
     const { status, body } = answer;
     if (status < 200 || status > 299) {
-      const why = KEY_ERRORS.get(record(record(body)?.['status'])?.['error_code']);
-      const hint =
-        why ?? (status === 401 ? 'the API key is missing or not accepted; check COINGECKO_API_KEY' : '');
+      const why = keyErrors(config).get(record(record(body)?.['status'])?.['error_code']);
+      const hint = why ?? (status === 401 ? (keyErrors(config).get(10002) ?? '') : '');
       throw new CoingeckoError(
         `${service.provider === 'coingecko' ? 'Coingecko' : 'GeckoTerminal'} answered HTTP ${status} for GET ${path}${hint === '' ? '' : `: ${hint}`}`,
         status,

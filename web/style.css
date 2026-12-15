@@ -167,6 +167,12 @@ h1 {
   font-size: 1.125rem;
 }
 
+/* The Coingecko credit, shown before any check: the intro names Coingecko data */
+.hero-credit {
+  margin: 0.75rem 0 0;
+  color: var(--muted);
+}
+
 .mascot {
   display: block;
   width: clamp(10rem, 22vw, 15rem);
@@ -458,6 +464,11 @@ footer {
 
 footer p {
   margin: 0 0 0.75rem;
+}
+
+/* the footer credits are set apart by dots, so their links need no gap of their own */
+footer .credits a {
+  margin-right: 0;
 }
 
 .built-by {

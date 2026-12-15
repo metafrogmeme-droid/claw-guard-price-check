@@ -190,6 +190,10 @@ describe('the API', () => {
       const a = json(r.body);
       expect(a['line']).toMatch(LINE_PATTERN);
       expect(a['data']).toBe(FIXTURE_DATA);
+      expect((a['credits'] as unknown[])[0], s.name).toEqual({
+        text: 'Powered by Coingecko API',
+        url: 'https://www.coingecko.com/en/api',
+      });
       expect(a['credits']).toContainEqual(GECKOTERMINAL_CREDIT);
       expect(a['receipt']).not.toHaveProperty('journal');
     }

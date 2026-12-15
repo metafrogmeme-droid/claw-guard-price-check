@@ -5,7 +5,14 @@
 import { join } from 'node:path';
 
 import type { CheckRequest } from './check/pipeline.js';
-import { coingeckoClient, coingeckoConfig } from './coingecko/client.js';
+import {
+  coingeckoClient,
+  coingeckoConfig,
+  DEMO_KEY_ENV,
+  PLAN_ENV,
+  PRO_KEY_ENV,
+  type CoingeckoConfig,
+} from './coingecko/client.js';
 import { fixtureCoingeckoSource } from './coingecko/fixture-source.js';
 import type { CoingeckoSource } from './coingecko/types.js';
 import { findFixture, FIXTURE_PROVIDERS, loadFixtures, type Fixture } from './fixtures/envelope.js';
@@ -34,21 +41,33 @@ export interface Runtime {
   readonly pyth: PythSource;
   /** The journal used when none is named. */
   readonly journalPath: string;
-  /** What runs keyless, to say once before the answer. */
+  /** Which Coingecko plan the run uses and what runs keyless, to say once before the answer. Names only. */
   readonly notes: readonly string[];
   /** The check's clock for a request; in fixture mode undefined when nothing was recorded for it. */
   clockFor(request: CheckRequest): Date | undefined;
 }
 
+/** What a live run says about its Coingecko plan: the plan and the name of the key's variable, never the key. */
+function coingeckoNotes(
+  config: CoingeckoConfig,
+  env: Readonly<Record<string, string | undefined>>,
+): string[] {
+  const notes =
+    config.keyEnv === undefined
+      ? [
+          `Coingecko: no key (${DEMO_KEY_ENV} is empty), so the keyless public API with backoff, and onchain data from GeckoTerminal`,
+        ]
+      : [`Coingecko: ${config.plan === 'pro' ? 'Pro' : 'Demo'} API, with the key in ${config.keyEnv}`];
+  if (config.plan !== 'pro' && (env[PRO_KEY_ENV] ?? '').trim() !== '') {
+    notes.push(`Coingecko: ${PRO_KEY_ENV} is set but not used, because ${PLAN_ENV} is not pro`);
+  }
+  return notes;
+}
+
 export function liveRuntime(env: Readonly<Record<string, string | undefined>>): Runtime {
   const config = coingeckoConfig(env);
   const pythKey = env[PYTH_KEY_ENV]?.trim();
-  const notes: string[] = [];
-  if (config.plan === 'public') {
-    notes.push(
-      'Coingecko: no COINGECKO_API_KEY, so the public API with backoff, and onchain data from GeckoTerminal',
-    );
-  }
+  const notes = coingeckoNotes(config, env);
   if (pythKey === undefined || pythKey === '') {
     notes.push(`Pyth: no ${PYTH_KEY_ENV}, so no stock price from Pyth: a stock token check needs your OK`);
   }
