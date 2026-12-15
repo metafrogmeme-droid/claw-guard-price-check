@@ -2,6 +2,7 @@
 // environment only, and no output ever holds one: an unexpected error is printed with every key scrubbed.
 import { InputError } from '../app/price-check.js';
 import { ANCHOR_KEY_ENV } from '../chain/solana/key-env.js';
+import { DEMO_KEY_ENV, PLAN_ENV, PRO_KEY_ENV, SHARED_KEY_ENV } from '../coingecko/client.js';
 import { errorText } from '../http.js';
 import { PYTH_KEY_ENV } from '../reference/pyth.js';
 import { FIXTURE_DATA } from '../runtime.js';
@@ -64,10 +65,13 @@ Options of verify:
   --journal FILE, --fixtures, --rpc URL, --json   as for anchor
   --offline           check the hash chain and the line only, without asking devnet
 
-Environment (see .env.example): COINGECKO_API_KEY (optional; without it, the public API with backoff and
-GeckoTerminal for onchain data), JUPITER_API_KEY (optional), ${PYTH_KEY_ENV} (optional; Pyth's stock prices need
-it), ${ANCHOR_KEY_ENV} (anchor only). Options win over these: ${FIXTURES_ENV}=1 (as --fixtures),
-${JOURNAL_ENV} (as --journal), ${RPC_ENV} (as --rpc).
+Environment (see .env.example). Coingecko, all optional: ${DEMO_KEY_ENV}, a free Demo API key, is the
+default (Demo API: api.coingecko.com). ${PRO_KEY_ENV} is used only when ${PLAN_ENV}=pro
+(Pro API: pro-api.coingecko.com). ${SHARED_KEY_ENV} still works as the key of either plan. With no key: the
+keyless public API with backoff, and GeckoTerminal for onchain data. Data is credited "Powered by Coingecko API".
+Others: JUPITER_API_KEY (optional), ${PYTH_KEY_ENV} (optional; Pyth's stock prices need it), ${ANCHOR_KEY_ENV}
+(anchor only). Options win over these: ${FIXTURES_ENV}=1 (as --fixtures), ${JOURNAL_ENV} (as --journal),
+${RPC_ENV} (as --rpc).
 
 Exit codes: check: 0 allowed, 10 needs your OK, 20 blocked by a rule. anchor and verify: 0 done, 1 not done.
 Any command: 2 usage error, 1 unexpected error. An agent must treat anything but 0 as not allowed.`;

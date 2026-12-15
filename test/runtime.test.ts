@@ -101,12 +101,14 @@ describe('live mode', () => {
     expect(rt.label).toBeUndefined();
     expect(rt.journalPath).toBe(join('runs', 'receipts.jsonl'));
     expect(rt.notes).toEqual([
-      'Coingecko: no COINGECKO_API_KEY, so the public API with backoff, and onchain data from GeckoTerminal',
+      'Coingecko: no key (COINGECKO_DEMO_API_KEY is empty), so the keyless public API with backoff, and onchain data from GeckoTerminal',
       'Pyth: no PYTH_API_KEY, so no stock price from Pyth: a stock token check needs your OK',
     ]);
     const before = Date.now();
     const at = rt.clockFor({ inputMint: 'a', outputMint: 'b', amount: 1n })?.getTime() ?? 0;
     expect(at).toBeGreaterThanOrEqual(before);
-    expect(liveRuntime({ COINGECKO_API_KEY: 'stub', PYTH_API_KEY: 'stub' }).notes).toEqual([]);
+    expect(liveRuntime({ COINGECKO_DEMO_API_KEY: 'stub', PYTH_API_KEY: 'stub' }).notes).toEqual([
+      'Coingecko: Demo API, with the key in COINGECKO_DEMO_API_KEY',
+    ]);
   });
 });

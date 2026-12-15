@@ -9,6 +9,8 @@ describe('keys in tests', () => {
   it('are stubs for every key the project reads, whatever the shell holds', () => {
     expect(Object.keys(STUB_KEYS).sort()).toEqual([
       'COINGECKO_API_KEY',
+      'COINGECKO_DEMO_API_KEY',
+      'COINGECKO_PRO_API_KEY',
       'JUPITER_API_KEY',
       'PYTH_API_KEY',
       'SOLANA_ANCHOR_SECRET_KEY',

@@ -38,6 +38,10 @@ expect 1 anchor-keypair-bare    "[$(bytes 64)]"
 expect 1 anchor-key-base58      "SOLANA_ANCHOR_SECRET_KEY=$(b58 88)"
 expect 1 anchor-seed-hex        "ANCHOR_SEED_KEY=$(hex64)"
 expect 1 coingecko-key-env      "COINGECKO_API_KEY=CG-$(alnum 24)"
+expect 1 coingecko-demo-key-env "COINGECKO_DEMO_API_KEY=CG-$(alnum 24)"
+expect 1 coingecko-pro-key-env  "COINGECKO_PRO_API_KEY=CG-$(alnum 24)"
+expect 1 coingecko-demo-key-any "COINGECKO_DEMO_API_KEY=$(alnum 27)"
+expect 1 coingecko-demo-header  "x-cg-demo-api-key: CG-$(alnum 24)"
 expect 1 coingecko-key-json     "{\"cg\": \"CG-$(alnum 24)\"}"
 expect 1 coingecko-key-header   "x-cg-pro-api-key: CG-$(alnum 24)"
 expect 1 jupiter-key-env        "JUPITER_API_KEY=jup_$(alnum 32)"
@@ -58,6 +62,8 @@ expect 0 solana-pubkey-array    "[$(bytes 32)]"
 expect 0 solana-address         "SOLANA_ANCHOR_ADDRESS=$(b58 44)"
 expect 0 solana-signature       "| anchor | $(b58 88) |"
 expect 0 env-names-in-code      "const key = env['COINGECKO_API_KEY'] ?? env['JUPITER_API_KEY'];"
+expect 0 env-names-demo-pro     "const key = env['COINGECKO_DEMO_API_KEY'] ?? env['COINGECKO_PRO_API_KEY'];"
+expect 0 env-export-placeholder 'export COINGECKO_DEMO_API_KEY="<your Demo API key>"'
 expect 0 jupiter-pool-address   "{\"swapInfo\": {\"ammKey\": \"$(b58 44)\", \"label\": \"Whirlpool\"}}" fixtures/jupiter/order.json
 expect 0 demo-pool-address      "{\"swapInfo\": {\"ammKey\": \"$(b58 44)\", \"label\": \"Whirlpool\"}}" fixtures/demo/jupiter/order.json
 
