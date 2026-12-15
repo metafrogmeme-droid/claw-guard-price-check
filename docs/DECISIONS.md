@@ -190,4 +190,7 @@ price and the gate's own figures bring no Coingecko credit: a check that stops b
 none.
 
 **Not checked.** No real Demo or pro key was available while this was built, so the keyed paths are tested
-against a stand-in API (root, header, key routing, error texts) and were not run against Coingecko itself.
+against a stand-in API (root, header, key routing, error texts). Against Coingecko itself the Demo path was
+run once with a made-up key (15 Dec 2026): Coingecko refused it with HTTP 401, and the check answered
+`Blocked by your rule: DATA_UNAVAILABLE`, naming `COINGECKO_DEMO_API_KEY`. A run with a real key is still to
+do.

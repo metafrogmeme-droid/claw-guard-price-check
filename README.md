@@ -441,8 +441,10 @@ Not done yet:
   were run against real devnet up to the balance check.
 - The Pyth price path with a key is tested on recorded answers only; the demo set was recorded without a key.
 - No run with a real Coingecko Demo or pro key: none was available while this was built. The Demo and Pro
-  paths (root, header, key routing, errors) are tested against a stand-in API; live mode was run for real on
-  the keyless path only. For the same reason the screenshots show fixture data.
+  paths (root, header, key routing, errors) are tested against a stand-in API. Against Coingecko itself, live
+  mode was run on the keyless path, and once on the Demo path with a made-up key, which Coingecko refused
+  (HTTP 401) as it should: the check then answered `Blocked by your rule: DATA_UNAVAILABLE` and named
+  `COINGECKO_DEMO_API_KEY`. For the same reason the screenshots show fixture data.
 
 ## Checks
 
