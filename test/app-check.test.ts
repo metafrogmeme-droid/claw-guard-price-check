@@ -186,7 +186,9 @@ describe('the answer as text and as JSON', () => {
       expect(lines).toContain(`    from ${f.source}`);
     }
     expect(lines).toContain('Data from:');
-    expect(lines).toContain(`  ${COINGECKO_CREDIT.text}: ${COINGECKO_CREDIT.url}`);
+    expect(lines[lines.indexOf('Data from:') + 1]).toBe(
+      `  ${COINGECKO_CREDIT.text}: ${COINGECKO_CREDIT.url}`,
+    );
     expect(lines).toContain(`  ${GECKOTERMINAL_CREDIT.text}: ${GECKOTERMINAL_CREDIT.url}`);
     expect(lines.at(-1)).toBe(
       `Receipt ${pc.result.receipt.seq}: ${pc.result.receipt.hash} in runs/fixture-receipts.jsonl (fixture data)`,

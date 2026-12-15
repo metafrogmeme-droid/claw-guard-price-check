@@ -21,6 +21,27 @@ export interface Demo {
   readonly receipts: readonly Receipt[];
 }
 
+export interface CreditLink {
+  readonly text: string;
+  readonly url: string;
+}
+
+/**
+ * The links the page shows under an answer (#credits): each credit of the answer with its text and an https
+ * address, in the answer's order, so "Powered by Coingecko API" comes first wherever Coingecko data is shown.
+ */
+export function creditLinks(answer: Readonly<Record<string, unknown>>): CreditLink[] {
+  const credits: unknown = answer['credits'];
+  if (!Array.isArray(credits)) return [];
+  return credits.flatMap((c: unknown): CreditLink[] => {
+    if (typeof c !== 'object' || c === null) return [];
+    const { text, url } = c as { text?: unknown; url?: unknown };
+    return typeof text === 'string' && typeof url === 'string' && url.startsWith('https://')
+      ? [{ text, url }]
+      : [];
+  });
+}
+
 export function demo(fixtures: readonly Fixture[]): Demo {
   const runtime = fixtureRuntime(fixtures);
   const log = new MemoryLog();

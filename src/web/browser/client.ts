@@ -3,7 +3,7 @@
 // in fixtures.json, with receipts in memory; when the page is served by the web API (src/web/server.ts), the
 // API can answer instead. Every value from an answer is put in the page as text, never as markup.
 import type { Fixture } from '../../fixtures/envelope.js';
-import { demo, SCENARIOS, type Answer, type Demo } from './demo.js';
+import { creditLinks, demo, SCENARIOS, type Answer, type Demo } from './demo.js';
 
 function element(id: string): HTMLElement {
   const el = document.getElementById(id);
@@ -65,14 +65,12 @@ function render(a: Answer, from: 'page' | 'api'): void {
 
   const credits = element('credits');
   credits.replaceChildren(
-    ...list<{ text: string; url: string }>(x['credits'])
-      .filter((c) => c.url.startsWith('https://'))
-      .map((c) => {
-        const link = document.createElement('a');
-        link.href = c.url;
-        link.textContent = c.text;
-        return link;
-      }),
+    ...creditLinks(x).map((c) => {
+      const link = document.createElement('a');
+      link.href = c.url;
+      link.textContent = c.text;
+      return link;
+    }),
   );
 
   const r = x['receipt'] as { seq: number; hash: string } | undefined;
