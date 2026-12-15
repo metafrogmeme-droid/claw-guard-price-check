@@ -227,7 +227,10 @@ prices stay decimal strings until they become bigint ratios, and nothing is roun
 | Demo (free) | `https://api.coingecko.com/api/v3` | `x-cg-demo-api-key` |
 | Paid, including the hackathon Analyst plan | `https://pro-api.coingecko.com/api/v3` | `x-cg-pro-api-key` |
 
-`COINGECKO_API_PLAN` (`demo` or `pro`, empty means `demo`) picks the root; `COINGECKO_API_KEY` holds the key.
+`COINGECKO_API_PLAN` (`demo` or `pro`, empty means `demo`) picks the root. Since 15 Dec each plan has its own
+key variable: `COINGECKO_DEMO_API_KEY` (the default plan) and `COINGECKO_PRO_API_KEY` (read only when the plan
+is `pro`); `COINGECKO_API_KEY`, the one name until then, is still read for either plan (DECISIONS D12). The
+hackathon Analyst key never arrived, so the entry runs on the Demo API by default.
 The key goes in the header only, never in a URL (the docs also allow a query string; it is not used, so keys
 cannot leak into logs), and it is never logged or written to a receipt or fixture. A key for the wrong root
 gives Coingecko errors 10010 or 10011, which the client reports in plain words.
@@ -269,7 +272,8 @@ the cache time.
 (that line is one of the texts the guide lists for both market and onchain data). CLI: a line under the
 figures. MCP: a `credit` field and the same line in the text. Web page: under the figures table. Receipts:
 each Coingecko figure keeps its credit. Jupiter and Solana data are never credited to Coingecko, and nothing
-suggests a partnership or an endorsement.
+suggests a partnership or an endorsement. Since 15 Dec the line also stands on answers whose onchain figures
+were read from GeckoTerminal, before the GeckoTerminal credit, and under the web page's intro (DECISIONS D12).
 
 ### 5.2 Swap quotes (Jupiter)
 
