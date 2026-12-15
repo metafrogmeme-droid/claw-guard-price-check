@@ -74,8 +74,8 @@ figure.
   throwaway key read from the `SOLANA_ANCHOR_SECRET_KEY` env var. Before signing, the RPC node's genesis hash
   must be devnet's. Anything else (mainnet-beta, testnet, a local validator, an unknown or silent node) is
   refused before signing, and nothing is sent.
-- **Keys from env vars only**, never committed: `COINGECKO_API_KEY`, `JUPITER_API_KEY`, `PYTH_API_KEY`,
-  `SOLANA_ANCHOR_SECRET_KEY` (and `SOLANA_RPC_URL`, which can carry a provider's key). `.env.example` lists
+- **Keys from env vars only**, never committed: `COINGECKO_DEMO_API_KEY`, `COINGECKO_PRO_API_KEY`,
+  `COINGECKO_API_KEY`, `JUPITER_API_KEY`, `PYTH_API_KEY`, `SOLANA_ANCHOR_SECRET_KEY` (and `SOLANA_RPC_URL`, which can carry a provider's key). `.env.example` lists
   names only, and every entry point scrubs these values from what it prints. gitleaks runs in the pre-commit hook and in CI
   (with a self-test that proves the project rules catch these keys).
 - **Fail closed.** Missing, stale or unreadable data never yields `Allowed: within your limits`.
@@ -483,7 +483,8 @@ still open.
    `COINGECKO_API_KEY` env var only and never committed, and tests run with stubs: a test setup file puts a
    stub in place of any key the shell holds (`test-setup/stub-keys.ts`). The live Coingecko recordings and the
    MVP's live mode wait for the key; the access form closes on Sat 12 Dec, 23:59 UTC. It is a paid-plan key,
-   so `COINGECKO_API_PLAN` is set to `pro`.
+   so `COINGECKO_API_PLAN` is set to `pro`. **15 Dec:** that key never arrived. The entry runs on the free
+   Demo API by default (`COINGECKO_DEMO_API_KEY`), with a pro key optional (DECISIONS D12).
 3. **Policy defaults.** **Decided 7 Dec:** the conservative defaults proposed in section 6 are the defaults.
 4. **Expected live authorities.** Stablecoins and tokenized stocks keep a mint and freeze authority by design.
    **Decided 7 Dec:** a live authority passes only for USDC and USDT, by mint address
