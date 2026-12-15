@@ -126,6 +126,20 @@ describe('the page', () => {
     expect(owl).toMatchObject({ alt: 'RUNECLAW owl mascot', width: '768', height: '768' });
   });
 
+  it('credits Coingecko before any check: under the intro, and still in the footer', () => {
+    const credit = '<a href="https://www.coingecko.com/en/api">Powered by Coingecko API</a>';
+    const hero = block(html, 'section', 'class="hero"').replace(/\s+/g, ' ').replace(/\s>/g, '>');
+    // the credit line follows the intro, which names Coingecko data
+    expect(hero).toMatch(
+      /answers with one line\. <\/p> <p class="credits hero-credit"> Token, stock and onchain data: <a href=/,
+    );
+    expect(hero).toContain(`Token, stock and onchain data: ${credit}`);
+    const footer = block(html, 'footer').replace(/\s+/g, ' ').replace(/\s>/g, '>');
+    expect(footer).toContain(`Data: ${credit}`);
+    // and the line under each answer is still there to fill
+    expect(flat).toContain('<p id="credits" class="credits"></p>');
+  });
+
   it('credits the RUNECLAW team in the footer, opening humanoid-traders.com in a new tab', () => {
     // markup as a formatter may wrap it: whitespace collapsed, none before a tag's closing >
     const footer = block(html, 'footer').replace(/\s+/g, ' ').replace(/\s>/g, '>');

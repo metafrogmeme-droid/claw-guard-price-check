@@ -167,6 +167,12 @@ h1 {
   font-size: 1.125rem;
 }
 
+/* The Coingecko credit, shown before any check: the intro names Coingecko data */
+.hero-credit {
+  margin: 0.75rem 0 0;
+  color: var(--muted);
+}
+
 .mascot {
   display: block;
   width: clamp(10rem, 22vw, 15rem);
